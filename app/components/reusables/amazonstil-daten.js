@@ -153,6 +153,14 @@ export function vergleichSpalten(handle, {preise = {}, eigenerPreis = null, land
     .filter((g) => trio[g.handle])
     .map((g) => {
       const money = g.handle === handle && eigenerPreis ? eigenerPreis : preise[g.handle];
+      // Streichpreis (29.11.2026): Vergleichspreis der Abfrage, für die eigene Spalte nur,
+      // wenn ihr Preis derselbe ist wie in der Abfrage (sonst gehört er zu einer anderen Variante).
+      const abfrage = preise[g.handle];
+      const vergleich =
+        money?.vergleich ||
+        (abfrage?.vergleich && Number.parseFloat(abfrage.amount) === Number.parseFloat(money?.amount)
+          ? abfrage.vergleich
+          : null);
       return {
         ...g,
         name: trio[g.handle].title,
@@ -160,6 +168,7 @@ export function vergleichSpalten(handle, {preise = {}, eigenerPreis = null, land
         alt: trio[g.handle].alt,
         eigenes: g.handle === handle,
         preis: preisAnzeige(money, g.handle, land),
+        streich: vergleich ? preisAnzeige(vergleich, g.handle, land) : null,
         raten: ratenAnzeige(money, g.handle, land),
       };
     });
@@ -178,6 +187,10 @@ export const VERGLEICH_PREISE_QUERY = `#graphql
       caseInsensitiveMatch: true
     ) {
       price {
+        amount
+        currencyCode
+      }
+      compareAtPrice {
         amount
         currencyCode
       }
@@ -207,8 +220,12 @@ export async function ladeVergleichsPreise(storefront, vergleich = VERGLEICH) {
     });
     const preise = {};
     for (const p of [daten?.qione, daten?.bracelet, daten?.qihome]) {
-      const money = p?.selectedOrFirstAvailableVariant?.price;
-      if (p?.handle && money) preise[p.handle] = money;
+      const v = p?.selectedOrFirstAvailableVariant;
+      const money = v?.price;
+      // Vergleichspreis mitführen (Christian 29.11.2026: Streichpreis an jeder Preisstelle).
+      if (p?.handle && money) {
+        preise[p.handle] = v?.compareAtPrice ? {...money, vergleich: v.compareAtPrice} : money;
+      }
     }
     return preise;
   } catch (fehler) {

@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
   "upstream_repo": "qiblanco/qiblanco-storefront",
-  "upstream_commit": "50934d878978b0e765cb5f4cbe2c627b5f6d0b6b",
-  "erzeugt_utc": "2026-11-27T10:54:35Z",
-  "erzeuger": "homepage-bauer/pruefungen/erzeuge_upstream_manifest.py -- ENTSCHEIDUNGEN (--entscheidung): pin-nachziehen app/lib/seo.js (upstream ce70258ad4d8 -> 43926278ec9f) -- FORTSCHREIB-MODUS (K2/K3-fest): K1 erzeugt gegen 50934d878978; K2/K3 samt Gruenden unveraendert aus der Vorfassung (deren upstream_commit 6244270d14da). Historie der Hand-Nachtraege: git log -- shared/UPSTREAM.json.",
+  "upstream_commit": "d479d7aa09229004e1e572417791120fab8ba82d",
+  "erzeugt_utc": "2026-11-29T10:54:16Z",
+  "erzeuger": "homepage-bauer/pruefungen/erzeuge_upstream_manifest.py -- FORTSCHREIB-MODUS (K2/K3-fest): K1 erzeugt gegen d479d7aa0922; K2/K3 samt Gruenden unveraendert aus der Vorfassung (deren upstream_commit 50934d878978). Historie der Hand-Nachtraege: git log -- shared/UPSTREAM.json.",
   "huelle": {
     "wurzeln": [
       "app/components/AddToCartButton.jsx",
@@ -379,7 +379,7 @@
     {
       "upstream": "app/components/reusables/amazonstil-daten.js",
       "klasse": "K1",
-      "sha256": "57ee24f9da9d6dd061e3c7a319368ff7da3f1e73803086e970651dd08b90efcc"
+      "sha256": "9085b4b943cd37871d73bbba97813ffcbd14132828c5a77c33e2931f9687b83f"
     },
     {
       "upstream": "app/styles/amazonstil.css",
