@@ -23,8 +23,19 @@
  *               die Bilder blättern in der Kachel (Feld `bilder`).
  *  DRK-x7OjATx  @gesunde.psyche  handelt vom QiOne-Anhänger, kein Kakao, steht
  *               deshalb nicht hier (EL-20261023-10b68e2e).
- *  DcjbAxBtMwy  @flucid.temple, DWn8u4OFHEh und DXq8EjJlGUV  @friquencita:
+ *  DcjbAxBtMwy  @flucid.temple, DWn8u4OFHEh  @friquencita:
  *               volle Reels aus EL-20261026-db3cc728.
+ *  DXq8EjJlGUV  @friquencita (Reel vom 28.04.) am 2026-12-04 HERAUSGENOMMEN:
+ *               der Beitrag ist auf Instagram geloescht oder verborgen
+ *               (/reel/ und /p/ liefern die Fehlerseite; unter den letzten
+ *               500 Beitraegen des Kontos per Graph-API business_discovery
+ *               nicht, auch nicht unter neuem Code: Vorschaubild-Vergleich
+ *               gegen alle 158 Videos seit 28.04. ohne Treffer). Ein Beitrag,
+ *               den der Kunde nicht mehr findet, ist kein Echtheitsmaterial.
+ *               Video und Poster bleiben auf dem Shopify-CDN; Rueckweg: den
+ *               Eintrag aus Commit-Eltern wieder einsetzen, sobald der
+ *               Beitrag wieder sichtbar ist (Job
+ *               rtfolge-ig-testimonial-friquencita-reel-weg-20261204).
  * Video und Bilder von @maxxpansion liegen auf dem Shopify-CDN, abgerufen über
  * die Graph-API (business_discovery) am 2026-10-26.
  * Die Reihenfolge ist frei (Elina, EL-20261026-8bdf0028).
@@ -201,25 +212,6 @@ export const IG_TESTIMONIALS = [
     inDerReihe: true,
     videoUrl:
       'https://cdn.shopify.com/s/files/1/0279/3095/1750/files/qb-ig-testimonials--cc-kakao-stimme-friquencita-dwn8u4ofheh--0f537f40c52f.mp4?v=1793018863',
-    anzeige: false,
-  },
-  {
-    code: 'DXq8EjJlGUV',
-    produkt: 'Kakao',
-    stufe: 'T1',
-    typ: 'reel',
-    konto: 'friquencita',
-    profil: 'friquencita',
-    profilUrl: 'https://www.instagram.com/friquencita/',
-    verifiziert: true,
-    video: true,
-    datum: '2026-04-28',
-    sprache: 'de',
-    posterPfad:
-      'https://cdn.shopify.com/s/files/1/0279/3095/1750/files/qb-ig-testimonials--cc-kakao-stimme-friquencita-dxq8ejjlguv-poster--c7aecc6afc5c.jpg?v=1793018891&width=600',
-    inDerReihe: true,
-    videoUrl:
-      'https://cdn.shopify.com/s/files/1/0279/3095/1750/files/qb-ig-testimonials--cc-kakao-stimme-friquencita-dxq8ejjlguv--df9285a3cf01.mp4?v=1793018869',
     anzeige: false,
   },
 ];
