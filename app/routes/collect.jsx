@@ -128,7 +128,7 @@ export async function action({request, context}) {
  *
  * @param {Request} request
  */
-function upstreamHeaders(request) {
+export function upstreamHeaders(request) {
   const headers = {'Content-Type': 'application/json'};
 
   const ua = request.headers.get('User-Agent');

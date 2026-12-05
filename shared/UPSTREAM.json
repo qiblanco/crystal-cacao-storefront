@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
   "upstream_repo": "qiblanco/qiblanco-storefront",
-  "upstream_commit": "71aa72531e9057cf18176e875fd38fada8624dce",
-  "erzeugt_utc": "2026-12-02T16:02:56Z",
-  "erzeuger": "homepage-bauer/pruefungen/erzeuge_upstream_manifest.py -- ENTSCHEIDUNGEN (--entscheidung): pin-nachziehen app/components/AddToCartButton.jsx (upstream 31079f37cc5e -> 3c24d5ca3bd8); pin-nachziehen app/lib/produkt-seo.js (upstream 5b2ff76f7f22 -> 60c7c35cfdb8) -- FORTSCHREIB-MODUS (K2/K3-fest): K1 erzeugt gegen 71aa72531e90; K2/K3 samt Gruenden unveraendert aus der Vorfassung (deren upstream_commit 166ca0586c76). Historie der Hand-Nachtraege: git log -- shared/UPSTREAM.json.",
+  "upstream_commit": "987184935c35da23f3b94a9d0d80477a7677e857",
+  "erzeugt_utc": "2026-12-05T16:53:53Z",
+  "erzeuger": "homepage-bauer/pruefungen/erzeuge_upstream_manifest.py -- FORTSCHREIB-MODUS (K2/K3-fest): K1 erzeugt gegen 987184935c35; K2/K3 samt Gruenden unveraendert aus der Vorfassung (deren upstream_commit 71aa72531e90). Historie der Hand-Nachtraege: git log -- shared/UPSTREAM.json.",
   "huelle": {
     "wurzeln": [
       "app/components/AddToCartButton.jsx",
@@ -282,7 +282,7 @@
     {
       "upstream": "app/routes/collect.jsx",
       "klasse": "K1",
-      "sha256": "17b8c39a7a88a5bbdfd2839d6d2ee2bbb21fea314aa4ebaa50cc6f749d06d761"
+      "sha256": "44bd001c8071c0d4a3607351fde1015830d3527008cf3c9d5652379b9ab50e44"
     },
     {
       "upstream": "app/lib/pixel-content.js",
