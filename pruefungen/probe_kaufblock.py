@@ -29,7 +29,8 @@ unterscheidet Geschwisterarme nicht (Regel rot-vor-gruen, sechster Grenzfall).
                      Streichpreis, und haelt einen Mindestabstand (>= 12 px).
   [D] GRUNDPREIS     Die Pflichtangabe steht am Preis, nicht abgesetzt
                      (senkrechte Luecke zur Preiszeile <= 12 px).
-  [E] DOPPLUNG       Die Nutzerzahl steht im Kaufblock GENAU EINMAL.
+  [E] DOPPLUNG       Die Nutzerzahl steht im Kaufblock HOECHSTENS EINMAL (seit
+                     07.11.2026 null: Bewertungszeile entfernt, e48515d).
   [F] KAUFWEG        Der Kauf-Knopf ist vorhanden, sichtbar und trifft sich
                      selbst im Hit-Test. Dieser Arm ist der Regressionsriegel:
                      kein Fix an der Darstellung darf den Kaufweg kosten.
@@ -84,6 +85,7 @@ AUFRUF
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 # Analyse-Einlieferungen des EIGENEN Zugriffs stummschalten (Job 20260911,
@@ -107,6 +109,10 @@ BREITEN = [390, 768, 1440]
 STREICH_ANTEIL_MAX = 0.70   # [B] Streichpreis <= 70 % der Preis-Schriftgroesse
 ETIKETT_ABSTAND_MIN = 12.0  # [C] px zwischen Etikett und Preiszeile
 GRUND_LUECKE_MAX = 12.0     # [D] px senkrecht zwischen Preiszeile und Grundpreis
+# Rueckweg ohne Code: KAUFBLOCK_BEWERTUNG_PFLICHT=1 verlangt wieder Sternzeile und
+# genau eine Nutzerzahl im Kaufblock (Vertrag bis 06.12.2026, Repair
+# repairkorb-20261206-11 nach der Entfernung der Bewertungszeile am 07.11.2026).
+BEWERTUNG_PFLICHT = os.environ.get('KAUFBLOCK_BEWERTUNG_PFLICHT', '').strip() == '1'
 KLICK_SCHWELLE = 4.0        # [A] px Rollweg, ab dem ein Klick "ankommt"
 ZEUGE_DECKEL_S = 45         # Frist der Wache (goto-Timeout); so lange darf die Nachmessung der Seite dauern
 KEINE_AUSSAGE = 'KEINE AUSSAGE'   # Praefix einer Abwesenheit, die der Mess-Zeuge nicht traegt
@@ -120,7 +126,16 @@ JS = """
   // --- Rot-Arme: den Defekt im Browser nachbauen, statt ihn zu behaupten ----
   if (rotArm === 'A') {
     const z = blk.querySelector('.product-rating');
-    if (z && z.tagName.toLowerCase() !== 'button') {
+    if (!z) {
+      // Seit 07.11.2026 traegt der Kaufblock keine Bewertungszeile mehr
+      // (crystal-cacao-node e48515d, KOPF_BEWERTUNG=false). Der Rot-Arm baut
+      // den Defekt dann vollstaendig nach: eine Sternzeile als Knopf ohne Ziel.
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'product-rating';
+      b.style.cursor = 'pointer';
+      b.innerHTML = '<span class="star-rating">4,9/5,0 \u2b50\u2b50\u2b50\u2b50\u2b50</span>';
+      blk.prepend(b);
+    } else if (z.tagName.toLowerCase() !== 'button') {
       const b = document.createElement('button');
       b.type = 'button'; b.className = z.className;
       b.style.cursor = 'pointer';
@@ -151,9 +166,13 @@ JS = """
     if (g) g.style.marginTop = '120px';
   }
   if (rotArm === 'E') {
-    const p = document.createElement('p');
-    p.textContent = 'Mehr als 1.000+ aktive Nutzer';
-    blk.appendChild(p);
+    // Zwei Kopien: der Arm misst DOPPLUNG (> 1), und seit dem 07.11.2026 steht
+    // im Kaufblock keine Nutzerzahl mehr -- eine Kopie allein waere gesund.
+    for (let i = 0; i < 2; i++) {
+      const p = document.createElement('p');
+      p.textContent = 'Mehr als 1.000+ aktive Nutzer';
+      blk.appendChild(p);
+    }
   }
   if (rotArm === 'F') {
     const k = blk.querySelector('button[type="submit"], .cc-knopf');
@@ -252,7 +271,14 @@ def pruefe(page, url, breite, rot_arm):
 
     # ---- [A] tote Flaeche -------------------------------------------------
     z = d['sternzeile']
-    if z is None:
+    if z is None and d['sterne_grafik_n'] == 0 and not BEWERTUNG_PFLICHT:
+        # Keine Sternzeile UND keine Sterngrafik im Kaufblock: die Bewertungszeile
+        # ist bewusst entfernt (crystal-cacao-node e48515d, 07.11.2026, Apple-Stil
+        # Z5/Z6, Rueckweg KOPF_BEWERTUNG=true). Was es nicht gibt, kann keine tote
+        # Flaeche sein -- Arm A ist auf Weg (a) erfuellt. Stehen Sterne noch im
+        # Block, aber ohne .product-rating, bleibt es ein Befund (Selektor-Drift).
+        pass
+    elif z is None:
         befunde.append(abwesend(page, url, f'[A] {ort}: Sternzeile fehlt ganz '
                                            f'(sterne_grafik={d["sterne_grafik_n"]})', gehoert))
     else:
@@ -308,10 +334,13 @@ def pruefe(page, url, breite, rot_arm):
                 f'(erlaubt {GRUND_LUECKE_MAX} px)')
 
     # ---- [E] Dopplung ------------------------------------------------------
-    if len(d['nutzerzahl']) != 1:
+    # DOPPLUNG heisst > 1. Null ist seit dem 07.11.2026 der gewollte Stand: die
+    # Nutzerzahl stand in der entfernten Bewertungszeile (e48515d) und steht jetzt
+    # nur noch in der Kopfleiste. KAUFBLOCK_BEWERTUNG_PFLICHT=1 = alter Vertrag.
+    if len(d['nutzerzahl']) > 1 or (BEWERTUNG_PFLICHT and len(d['nutzerzahl']) != 1):
         befunde.append(
             f'[E] {ort}: Nutzerzahl {len(d["nutzerzahl"])}x im Kaufblock '
-            f'(erwartet genau 1): {d["nutzerzahl"]}')
+            f'(erwartet hoechstens 1): {d["nutzerzahl"]}')
 
     # ---- [F] Kaufweg -------------------------------------------------------
     if not d['knopf']:
