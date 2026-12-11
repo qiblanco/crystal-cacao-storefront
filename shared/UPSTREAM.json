@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
   "upstream_repo": "qiblanco/qiblanco-storefront",
-  "upstream_commit": "987184935c35da23f3b94a9d0d80477a7677e857",
-  "erzeugt_utc": "2026-12-05T16:53:53Z",
-  "erzeuger": "homepage-bauer/pruefungen/erzeuge_upstream_manifest.py -- FORTSCHREIB-MODUS (K2/K3-fest): K1 erzeugt gegen 987184935c35; K2/K3 samt Gruenden unveraendert aus der Vorfassung (deren upstream_commit 71aa72531e90). Historie der Hand-Nachtraege: git log -- shared/UPSTREAM.json.",
+  "upstream_commit": "0ba6b844027502150da077ff67eb2606b2cebad3",
+  "erzeugt_utc": "2026-12-11T05:57:37Z",
+  "erzeuger": "homepage-bauer/pruefungen/erzeuge_upstream_manifest.py -- ENTSCHEIDUNGEN (--entscheidung): enforcer-setzen app/components/ProductPrice.jsx (alt: python3 /srv/openclaw/shared-state/crystal-cacao-node/proben/probe_laden_ohne_da) -- FORTSCHREIB-MODUS (K2/K3-fest): K1 erzeugt gegen 0ba6b8440275; K2/K3 samt Gruenden unveraendert aus der Vorfassung (deren upstream_commit 987184935c35). Historie der Hand-Nachtraege: git log -- shared/UPSTREAM.json.",
   "huelle": {
     "wurzeln": [
       "app/components/AddToCartButton.jsx",
@@ -450,8 +450,8 @@
     {
       "upstream": "app/components/ProductPrice.jsx",
       "klasse": "K3",
-      "enforcer": "python3 /srv/openclaw/shared-state/crystal-cacao-node/proben/probe_laden_ohne_datei.py --repo {repo} --datei app/components/ProductPrice.jsx --import-aus app/routes/products.crystal-cacao-create.jsx --import-aus app/components/product-pages/Create.jsx --import-aus app/components/product-pages/Kaufleiste.jsx",
-      "grund": "AUFGENOMMEN 2026-11-07 als K3 (Erzeuger --entscheidung, Vorlage 7ed944717b8a, Laden 273a5e96e29a): HUELLE-DRIFT entschieden: NICHT uebernommen, K3. Kommt nur ueber die Vorlagen-Kaufleiste (reusables/Kaufleiste.jsx, #1292) in die Huelle. Der Laden fuehrt unter demselben Pfad eine EIGENE Fassung (ProductPriceKanon fuer die Sammelroute products.$handle, Steuerlogik je Markt), die die geteilte CREATE-Seite nicht zieht. Durchsetzer: CREATE-Route, Create.jsx und die Laden-Kaufleiste importieren ProductPrice nicht. Job 20261030-crystal-manifest-rest-create-video-metapixel-igstimmen-s02",
+      "enforcer": "python3 /srv/openclaw/shared-state/homepage-bauer/pruefungen/probe_crystal_k3_substanz.py --repo {repo} --datei app/components/ProductPrice.jsx && python3 /srv/openclaw/shared-state/crystal-cacao-node/proben/probe_laden_ohne_datei.py --repo {repo} --datei app/components/ProductPrice.jsx --import-aus app/routes/products.crystal-cacao-create.jsx --import-aus app/components/product-pages/Create.jsx --import-aus app/components/product-pages/Kaufleiste.jsx",
+      "grund": "AUFGENOMMEN 2026-11-07 als K3 (Erzeuger --entscheidung, Vorlage 7ed944717b8a, Laden 273a5e96e29a): HUELLE-DRIFT entschieden: NICHT uebernommen, K3. Kommt nur ueber die Vorlagen-Kaufleiste (reusables/Kaufleiste.jsx, #1292) in die Huelle. Der Laden fuehrt unter demselben Pfad eine EIGENE Fassung (ProductPriceKanon fuer die Sammelroute products.$handle, Steuerlogik je Markt), die die geteilte CREATE-Seite nicht zieht. Durchsetzer: CREATE-Route, Create.jsx und die Laden-Kaufleiste importieren ProductPrice nicht. Job 20261030-crystal-manifest-rest-create-video-metapixel-igstimmen-s02 || NACHTRAG 2026-12-11 (Erzeuger --entscheidung, Vorlage 0ba6b8440275): enforcer gesetzt, alt: python3 /srv/openclaw/shared-state/crystal-cacao-node/proben/probe_laden_ohne_datei.py --repo {repo} --datei app/components/ProductPrice.jsx --import-aus app/routes/products.crystal-cacao-create.jsx --import-aus app/components/product-pages/Create.jsx --import-aus app/components/product-pages/Kaufleiste.jsx -- neu: python3 /srv/openclaw/shared-state/homepage-bauer/pruefungen/probe_crystal_k3_substanz.py --repo {repo} --datei app/components/ProductPrice.jsx && python3 /srv/openclaw/shared-state/crystal-cacao-node/proben/probe_laden_ohne_datei.py --repo {repo} --datei app/components/ProductPrice.jsx --import-aus app/routes/products.crystal-cacao-create.jsx --import-aus app/components/product-pages/Create.jsx --import-aus app/components/product-pages/Kaufleiste.jsx. Zusage (a) des grund-Felds, die EIGENE Fassung ProductPriceKanon mit Steuerlogik je Markt, war von keinem Durchsetzer gedeckt (Challenger-Befund chm-20261210-5aa42dd6-r1): entkernt, geloescht oder Export umbenannt blieb der Abwesenheits-Durchsetzer exit 0, obwohl app/routes/products.$handle.jsx:10 ProductPriceKanon importiert. Seit 2026-12-11 traegt probe_crystal_k3_substanz.py sechs Invarianten fuer die Datei (Job chm-20261210-5aa42dd6-nb1); der Durchsetzer deckt jetzt beide Zusagen, Substanz UND Abwesenheit in der CREATE-Seite.",
       "sha256_upstream": "635006b57ae5a2bf7fcc3d71ad0a9ce33341b04dd4a70298b02b72ce8dde8853"
     },
     {
