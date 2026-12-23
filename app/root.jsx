@@ -64,6 +64,7 @@ import {
   setzePreismodus,
 } from '~/lib/preismodus';
 import '@fontsource-variable/open-sans';
+import {ladeWeihnachtsKasse} from '~/lib/weihnachtsspecial';
 
 /**
  * Endpoint der COOKIELOSEN Basis-Ebene (qiblanco-qpx-basis.js).
@@ -206,6 +207,10 @@ export async function loader(args) {
   const criticalData = await loadCriticalData(args);
 
   const {storefront, env} = args.context;
+  // WEIHNACHTSSPECIAL Awake international (Elina EL-20261220-10ceeacf, bis
+  // 31.12.2026): Kassenbetrag einer Tuete im Markt des Besuchers. Im EUR-Markt
+  // und nach der Laufzeit null ohne Abfrage; Fehler/Frist ebenfalls null.
+  const weihnachtsKasse = await ladeWeihnachtsKasse(storefront);
 
   // EINWILLIGUNGS-MOTOR (Grossjob 20261022-GROSSJOB-cookiebot-abloesen-eigener-
   // einwilligungshinweis-qiblanco, s08; BAUVERTRAG Abschnitt 1). Dieselbe Weiche
@@ -271,6 +276,7 @@ export async function loader(args) {
     // der WAEHRUNG und liegt in AT um drei Prozentpunkte zu niedrig (Kakao
     // 7 statt 10 %). Derselbe Wert, den die @inContext-Queries benutzen.
     marktLand: storefront.i18n.country,
+    weihnachtsKasse,
     publicStoreDomain: env.PUBLIC_STORE_DOMAIN,
     shop: getShopAnalytics({
       storefront,

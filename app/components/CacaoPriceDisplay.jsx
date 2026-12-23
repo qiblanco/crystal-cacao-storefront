@@ -1,6 +1,8 @@
 import {cacaoPricing} from './CacaoProductForm';
 import {useMarktLand} from '~/lib/markt-land';
 import {PreisSchilder} from '~/components/reusables/PreisSchild';
+import {weihnachtsspecial} from '~/lib/weihnachtsspecial';
+import {useWeihnachtsKasse} from '~/lib/weihnachtsspecial-kasse';
 
 /**
  * Preis-Anzeige der Kakao-Mengenstaffel — DYNAMISCH aus dem API-Preis der
@@ -40,6 +42,32 @@ export function CacaoPriceDisplay({quantity, selectedVariant, handle, staffelKas
   ]
     .filter(Boolean)
     .join(' · ');
+
+  // WEIHNACHTSSPECIAL Awake (Elina EL-20261219-76c5f2de, bis 31.12.2026):
+  // jede Tuete kostet den Special-Preis, gleich welche Menge; Schilder
+  // "−49 %" und "Weihnachtsspecial" statt "−30 %"/"Bestseller". Ausserhalb
+  // der Laufzeit ist ws null und unten laeuft unveraendert der Stand vorher.
+  const wsKasse = useWeihnachtsKasse();
+  const ws = weihnachtsspecial(handle, selectedVariant, marktLand, wsKasse);
+  if (ws) {
+    return (
+      <div className="Bestseller-Price" data-weihnachtsspecial="">
+        <div className="CacaoPriceMain">
+          <span className="CacaoPriceCurrent sale">{ws.preis}</span>
+          <span className="CacaoPriceCompare">{ws.vorher}</span>
+        </div>
+        <PreisSchilder
+          preis={ws.preisNum}
+          vergleich={ws.vorherNum}
+          waehrung={ws.waehrung}
+          auszeichnung={ws.schild}
+        />
+        <div className="CacaoPricePer100g">
+          {['pro Tüte', ws.per100g].filter(Boolean).join(' · ')}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="Bestseller-Price">

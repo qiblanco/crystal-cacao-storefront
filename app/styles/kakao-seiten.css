@@ -4211,3 +4211,24 @@ html .home.cc-start .cc-vgl-rahmen .cc-vgl [data-cc-spalte='kakao'] .cc-vgl__bal
     aspect-ratio: 16 / 9;
   }
 }
+
+/* WEIHNACHTSSPECIAL AWAKE (Elina EL-20261219-76c5f2de, Laufzeit bis 31.12.2026
+ * nach EL-20261220-ca90b07b): roter Kaufknopf #B92200 statt Kauf-Gold, nur
+ * an Awake. Die Klasse setzt allein lib/weihnachtsspecial.js innerhalb der
+ * Laufzeit; danach fehlt sie im Markup und der Knopf ist wie vorher.
+ * Weiss auf #B92200: 6,4:1. */
+.cc-weihnachtsspecial-knopf .btn--primary,
+.btn--primary.cc-weihnachtsspecial-knopf {
+  background: #b92200;
+  border-color: #b92200;
+  color: #fff !important;
+}
+.cc-weihnachtsspecial-knopf .btn--primary:hover,
+.btn--primary.cc-weihnachtsspecial-knopf:hover {
+  background: #b92200;
+  border-color: #b92200;
+}
+.cc-weihnachtsspecial-wort {
+  color: #b92200;
+  font-weight: 700;
+}

@@ -424,6 +424,21 @@ function BilderBuehne({t}) {
  * trägt seine eigene Fassung für den strukturierten Datensatz. */
 
 /*
+ * WOHIN DIE NAMENSZEILE FÜHRT: zum konkreten Beitrag, nicht nur aufs Profil
+ * (Elina, EL-20261223-63630c25: „jede Kachel den richtigen Handle zeigt und auf
+ * den richtigen Reel verlinkt"). `typ` entscheidet zwischen /reel/ und /p/, wie in
+ * VideoGalerie.jsx. Eine Story hat keinen Beitrag, den man verlinken könnte (sie
+ * verfällt nach 24 Stunden, `code` ist dort nur unser Datenschlüssel): dann, und
+ * nur dann, bleibt das Profil.
+ */
+function beitragUrl(t) {
+  if (t.typ === 'story' || !/^[A-Za-z0-9_-]{11}$/.test(t.code || '')) {
+    return t.profilUrl;
+  }
+  return `https://www.instagram.com/${t.typ === 'p' ? 'p' : 'reel'}/${t.code}/`;
+}
+
+/*
  * DIE GIMMICK-KACHEL: spielt von selbst, stumm, in Endlosschleife.
  *
  * Christian am 02.11.2026 zum Video von @geldhelden_org: „hochladen auf dem
@@ -532,7 +547,7 @@ function GimmickKachel({t}) {
       </span>
       <a
         className="qb-igt__profil"
-        href={t.profilUrl}
+        href={beitragUrl(t)}
         target="_blank"
         rel="noopener noreferrer nofollow"
       >
@@ -803,7 +818,7 @@ function Kachel({t}) {
       {t.stufe === 'T3' ? null : (
         <a
           className="qb-igt__profil"
-          href={t.profilUrl}
+          href={beitragUrl(t)}
           target="_blank"
           rel="noopener noreferrer nofollow"
         >

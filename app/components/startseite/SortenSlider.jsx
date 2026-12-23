@@ -2,6 +2,9 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {Image} from '@shopify/hydrogen';
 import {useDragSwipe} from '~/components/reusables/useDragSwipe';
 import {KachelPreis} from '~/components/KachelPreis';
+import {useMarktLand} from '~/lib/markt-land';
+import {weihnachtsspecial} from '~/lib/weihnachtsspecial';
+import {useWeihnachtsKasse} from '~/lib/weihnachtsspecial-kasse';
 import {SORTEN} from '~/lib/sorten-profil';
 import {KAKAO_KENNZAHLEN} from '~/lib/kakao-zone';
 
@@ -283,6 +286,20 @@ function wortmarkeSizes(marke) {
 
 function Folie({sorte, index, aktiv, produkt, onVergleich}) {
   const profil = SORTEN[sorte];
+  // WEIHNACHTSSPECIAL Awake (Elina EL-20261219-76c5f2de, bis 31.12.2026):
+  // roter Knopf. Der Knopf BEHAELT seinen normalen Text "Awake kaufen", nur
+  // die Farbe ist rot (Korrektur Elina EL-20261220-d0a93513). Ausserhalb
+  // der Laufzeit ist ws null: Knopf wie vorher.
+  const marktLand = useMarktLand();
+  const wsKasse = useWeihnachtsKasse();
+  const ws = produkt
+    ? weihnachtsspecial(
+        produkt.handle,
+        {price: produkt.priceRange?.minVariantPrice},
+        marktLand,
+        wsKasse,
+      )
+    : null;
   const marke = profil.wortmarke;
   const bild = produkt?.featuredImage || null;
   return (
@@ -323,9 +340,18 @@ function Folie({sorte, index, aktiv, produkt, onVergleich}) {
         <div className="cc-folie__kauf">
           {produkt ? <KachelPreis produkt={produkt} /> : null}
           <div className="cc-folie__knoepfe">
-            <a className="btn--primary cc-folie__knopf" href={profil.pfad}>
-              {profil.name} kaufen
-            </a>
+            {ws ? (
+              <a
+                className="btn--primary cc-folie__knopf cc-weihnachtsspecial-knopf"
+                href={profil.pfad}
+              >
+                {profil.name} kaufen
+              </a>
+            ) : (
+              <a className="btn--primary cc-folie__knopf" href={profil.pfad}>
+                {profil.name} kaufen
+              </a>
+            )}
             {/* PROFILE VERGLEICHEN TUT SICHTBAR ETWAS (2026-10-16, Grossjob
                 design-update s06, Register F-020/F-021; Christian: „auch der
                 Profil-vergleichen-Knopf funktioniert nicht sauber“). Bis
