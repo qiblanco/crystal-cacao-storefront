@@ -1,4 +1,10 @@
-import {startTransition, useEffect, useMemo, useState} from 'react';
+import {
+  createContext,
+  startTransition,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {Analytics, getShopAnalytics, useNonce} from '@shopify/hydrogen';
 import {
   Outlet,
@@ -518,35 +524,24 @@ export default function App() {
 }
 
 /**
- * React #421: das Analytik-Update bekommt einen eigenen Lane, nicht den der Hydration.
+ * React #421: Shopifys Analytik startet erst, wenn jede Suspense-Grenze der Hülle hydriert ist.
  *
- * DIESELBE BAUFORM WIE IN DER VORLAGE (qiblanco app/root.jsx, Komponente
- * gleichen Namens, Job 20261009-react421-huellenklasse-ausliefern-qiblanco-und-
- * crystal-prio20; Herleitung homepage-bauer FEHLER-DB F-2372, gemessen am Doppelbau
- * 38/270 gegen 0/270). Übernommen wird die NAHT, nicht die Datei: diese root.jsx
- * ist K3 nach ADR 0056 und trägt eigene Tracking-Kinder (MetaPixel mit eigener
- * Pixel-ID, UpPromote, QpxCommerce) — die bleiben unverändert, nur ihre Montage
- * wandert eine Ebene tiefer.
+ * Bauform und Herleitung wie in der Vorlage (qiblanco app/root.jsx, Komponente gleichen Namens;
+ * homepage-bauer FEHLER-DB F-2372 und Nachträge). Übernommen ist die NAHT, nicht die Datei: diese
+ * root.jsx ist K3 nach ADR 0056 und trägt eigene Tracking-Kinder.
  *
- * WARUM. React 18.3.1 wirft #421, sobald eine noch nicht hydrierte Suspense-Grenze
- * in demselben Lane ein Update sieht (`didReceiveUpdate || includesSomeLane(...)`).
- * Diese Hülle hat vier solche Grenzen (Warenkorb-Schublade in PageLayout,
- * Anmeldestand und Warenkorb-Zähler im Header, Fußzeile), und genau vier Meldungen
- * zeigt jeder Treffer am Kundenrand. Das Update kommt aus `Analytics.Provider`
- * (@shopify/hydrogen): seine Zustände (aufgelöster Shop, Ladezustand, Einwilligung,
- * Warenkorb, consentCollected) hängen alle an `!!shop`. Solange `shop` null ist,
- * bewegt sich keiner. Der Shop kommt deshalb erst nach dem ersten Commit, in einem
- * `startTransition` — Transition-Lane statt Hydrations-Lane.
+ * Hydrogens `Analytics.Provider` setzt `shop` und danach seine übrigen Zustände außerhalb jeder
+ * Transition. Trifft das eine Grenze, die noch auf Warenkorb, Konto oder Fuß wartet, verwirft
+ * React sie mit #421. `HuelleHydriert` wechselt in derselben Transition wie `hydriert` und markiert
+ * alle Grenzen darunter; React committet `hydriert` deshalb erst, wenn sie hydriert sind, und erst
+ * dann bekommt der Provider `shop`. Der Kontext braucht keinen Leser; ohne ihn ist der Fehler zurück.
  *
- * `seitengeruest` hält die Element-Identität von PageLayout über diesen
- * Zustandswechsel fest; ohne das Festhalten bekämen die vier Grenzen frische
- * Props, und `didReceiveUpdate` löste denselben Fehler aus.
- *
- * TRACKING: nichts fällt weg, die Analytik-Kinder melden sich einen Tick nach dem
- * ersten Commit an. Gegenrichtung am Rand: homepage-bauer/pruefungen/
- * probe_analytik_kette_startet.py. Rückweg: git revert dieses Commits in beiden
- * Bauen (Node-Bau und Oxygen-Zwilling), danach bin/bau-nachzieher --jetzt.
+ * `seitengeruest` hält die Element-Identität von PageLayout fest, sonst bekämen die Grenzen frische
+ * Props. Probe: homepage-bauer/pruefungen/probe_r421_datenstrom.py. Rückweg: git revert dieses
+ * Commits in beiden Bauen (Node-Bau und Oxygen-Zwilling), danach bin/bau-nachzieher --jetzt.
  */
+const HuelleHydriert = createContext(false);
+
 function AnalytikNachHydration({data, children}) {
   const [hydriert, setHydriert] = useState(false);
 
@@ -608,7 +603,9 @@ function AnalytikNachHydration({data, children}) {
         Anweisung eines Menschen waere auf dieser Storefront weiter verletzt.
         Die beiden Nachzuege sind EIN Vorgang, nicht zwei.
       */}
-      {seitengeruest}
+      <HuelleHydriert.Provider value={hydriert}>
+        {seitengeruest}
+      </HuelleHydriert.Provider>
       {(data.isProductionHost || data.enableTrackingInPreview) && (
         <>
           <MetaPixel metaPixelId={data.metaPixelId} />
