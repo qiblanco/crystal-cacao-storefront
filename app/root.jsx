@@ -40,6 +40,7 @@ import preisSchildStyles from '~/styles/preis-schild.css?url';
 import swipetabStyles from '~/styles/qb-swipetab.css?url';
 import euGewaehrleistungStyles from '~/styles/eu-gewaehrleistung.css?url';
 import einwilligungStyles from '~/styles/einwilligung.css?url';
+import {EinstiegSeitenaufruf} from './components/EinstiegSeitenaufruf';
 import {PageLayout} from './components/PageLayout';
 import {MetaPixel} from './components/MetaPixel';
 import {QpxCommerce} from './components/QpxCommerce';
@@ -537,7 +538,9 @@ export default function App() {
  * dann bekommt der Provider `shop`. Der Kontext braucht keinen Leser; ohne ihn ist der Fehler zurück.
  *
  * `seitengeruest` hält die Element-Identität von PageLayout fest, sonst bekämen die Grenzen frische
- * Props. Probe: homepage-bauer/pruefungen/probe_r421_datenstrom.py. Rückweg: git revert dieses
+ * Props. `EinstiegSeitenaufruf` (byte-gleich zur Vorlage) reicht Shopify die Einstiegsseite nach, wenn
+ * der Besucher vor dem Start der Analytik weiterklickt. Probe:
+ * homepage-bauer/pruefungen/probe_r421_datenstrom.py und probe_einstieg_seitenaufruf.py. Rückweg: git revert dieses
  * Commits in beiden Bauen (Node-Bau und Oxygen-Zwilling), danach bin/bau-nachzieher --jetzt.
  */
 const HuelleHydriert = createContext(false);
@@ -606,6 +609,7 @@ function AnalytikNachHydration({data, children}) {
       <HuelleHydriert.Provider value={hydriert}>
         {seitengeruest}
       </HuelleHydriert.Provider>
+      <EinstiegSeitenaufruf />
       {(data.isProductionHost || data.enableTrackingInPreview) && (
         <>
           <MetaPixel metaPixelId={data.metaPixelId} />
