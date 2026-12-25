@@ -26,7 +26,14 @@
  * ist deshalb dort behandelt, wo er auftritt: in app.css, mit `auto` statt
  * `scroll`, ausdruecklich als Abweichung markiert.
  */
-@import 'tailwindcss';
+/*
+ * TAILWIND-QUELLE FEST (2026-12-25, D-279): nur Programmdateien unter app/.
+ * Ohne feste Quelle durchsucht Tailwind den ganzen Baum. Im Staging des Bau-
+ * Nachziehers las es je nach Lage node_modules mit, das CSS pendelte zwischen
+ * 52 und 89 KB. Eine Klasse, die nur ausserhalb von app/ steht, entsteht nicht.
+ */
+@import 'tailwindcss' source(none);
+@source '../**/*.{js,jsx,ts,tsx}';
 
 /* ==========================================================================
  * MARKENPROFIL CRYSTAL CACAO — TOKEN-SCHICHT (Segment s07, 2026-08-22)
