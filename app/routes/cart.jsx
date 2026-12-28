@@ -7,6 +7,7 @@ import {
   hasAttributionConsent,
   persistAttributionOnCartResult,
 } from '~/lib/cart-attribution.server';
+import {setAlsEinzelpackungen} from '~/lib/weihnachtsspecial-korb.server';
 import {mergeCartAttributes} from '~/lib/checkout-tracking';
 import {
   kakaoCodeAktionWirkt,
@@ -310,6 +311,18 @@ export async function action({request, context}) {
   // dann eine Mutation, wenn wirklich zu viel drin liegt. Vor der
   // Kakao-Normalform, die das Angebot als fremde Kakao-Zeile mitliest.
   result = await begrenzeAngebot({cart, action, result});
+
+  // Weihnachtsspecial: ein direkt gekauftes Set kostet nicht mehr als seine
+  // Einzelpackungen (weihnachtsspecial-korb.server.js, bis 31.12.2026).
+  if (action === CartForm.ACTIONS.LinesAdd) {
+    result = await setAlsEinzelpackungen({
+      cart,
+      storefront,
+      env,
+      result,
+      gelegt: inputs.lines,
+    });
+  }
 
   const t1 = Date.now();
   result = await legeKakaoSetZeile({

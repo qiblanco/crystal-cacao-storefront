@@ -7,6 +7,7 @@ import {
   getTrackedCheckoutUrl,
   hasAttributionConsent,
 } from '~/lib/cart-attribution.server';
+import {setAlsEinzelpackungen} from '~/lib/weihnachtsspecial-korb.server';
 
 /**
  * Automatically creates a new cart based on the URL and redirects straight to checkout.
@@ -88,9 +89,17 @@ export async function loader({request, context, params}) {
 
   // Das Einführungsangebot höchstens einmal — auch über den Permalink, der
   // direkt zur Kasse führt (/cart/<Angebot>:3).
-  const begrenzt = angelegt?.errors?.length
+  const einmal = angelegt?.errors?.length
     ? angelegt
     : await begrenzeAngebot({cart, action: 'LinesAdd', result: angelegt});
+  // Weihnachtsspecial: Set nicht teurer als seine Einzelpackungen (bis 31.12.2026).
+  const begrenzt = await setAlsEinzelpackungen({
+    cart,
+    storefront,
+    env,
+    result: einmal,
+    gelegt: linesMap,
+  });
   // Partner-Permalink mit 2/3 Packungen einer Kakao-Sorte: Set-Zeile, damit
   // der ?discount=-Code neben dem Staffelpreis greift (kakao-set-zeile.server.js).
   const result = begrenzt?.errors?.length
