@@ -20,6 +20,7 @@ import {
 } from '~/lib/kakao-zone';
 import {bfKakaoUmleitung} from '~/lib/bf-kakao-umleitung';
 import {produktMeta} from '~/lib/produkt-seo';
+import {normalizeText} from '~/lib/faq-schema';
 import {istNichtIndexierbaresProdukt, noindexMeta} from '~/lib/seo';
 import {istVorlageOhneIndexwert} from '~/lib/sitemap-zaun';
 
@@ -230,6 +231,11 @@ export default function Product() {
   });
 
   const {title, descriptionHtml} = product;
+  // Die Kakao-Sets haben im Shop keine Beschreibung: ohne Text auch keine
+  // Überschrift (Register F-910/F-912). &nbsp; zählt als Leerraum.
+  const hatBeschreibung = Boolean(
+    normalizeText(descriptionHtml?.replace(/&(nbsp|#160|#xa0);/gi, ' ')),
+  );
 
   return (
     <div className="product">
@@ -260,19 +266,23 @@ export default function Product() {
         ) : null}
         <br />
         <br />
-        <p>
-          <strong>Beschreibung</strong>
-        </p>
-        <br />
-        {/* Der Schlusssatz der Beschreibung („6.300 Jahre …") ist ein eigener
-            Absatz und bekommt wie auf Awake/Create einen Raster-Schritt
-            Abstand zur Liste (Register F-115, kakao-seiten.css). Eigene
-            Klasse statt .ProductDescription: deren Listenregeln sollen nicht
-            auf fremde Produktbeschreibungen dieser Route wirken. */}
-        <div
-          className="cc-beschreibung"
-          dangerouslySetInnerHTML={{__html: descriptionHtml}}
-        />
+        {hatBeschreibung ? (
+          <>
+            <p>
+              <strong>Beschreibung</strong>
+            </p>
+            <br />
+            {/* Der Schlusssatz der Beschreibung („6.300 Jahre …") ist ein eigener
+                Absatz und bekommt wie auf Awake/Create einen Raster-Schritt
+                Abstand zur Liste (Register F-115, kakao-seiten.css). Eigene
+                Klasse statt .ProductDescription: deren Listenregeln sollen nicht
+                auf fremde Produktbeschreibungen dieser Route wirken. */}
+            <div
+              className="cc-beschreibung"
+              dangerouslySetInnerHTML={{__html: descriptionHtml}}
+            />
+          </>
+        ) : null}
         <br />
       </div>
       <Analytics.ProductView
