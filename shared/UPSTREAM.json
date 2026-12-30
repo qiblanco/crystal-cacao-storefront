@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
   "upstream_repo": "qiblanco/qiblanco-storefront",
-  "upstream_commit": "9e5147d6fd0dea901bd6a44ff85b49a12f918c18",
-  "erzeugt_utc": "2026-12-28T10:53:50Z",
-  "erzeuger": "homepage-bauer/pruefungen/erzeuge_upstream_manifest.py -- ENTSCHEIDUNGEN (--entscheidung): pin-nachziehen app/lib/seo.js (upstream cf415d947542 -> 3c63e8b66053) -- FORTSCHREIB-MODUS (K2/K3-fest): K1 erzeugt gegen 9e5147d6fd0d; K2/K3 samt Gruenden unveraendert aus der Vorfassung (deren upstream_commit 7ea3d6f397da). Historie der Hand-Nachtraege: git log -- shared/UPSTREAM.json.",
+  "upstream_commit": "c4f83269afc8d15ce82c41dfcc8139996966d855",
+  "erzeugt_utc": "2026-12-30T02:47:32Z",
+  "erzeuger": "homepage-bauer/pruefungen/erzeuge_upstream_manifest.py -- FORTSCHREIB-MODUS (K2/K3-fest): K1 erzeugt gegen c4f83269afc8; K2/K3 samt Gruenden unveraendert aus der Vorfassung (deren upstream_commit 9e5147d6fd0d). Historie der Hand-Nachtraege: git log -- shared/UPSTREAM.json.",
   "huelle": {
     "wurzeln": [
       "app/components/AddToCartButton.jsx",
@@ -358,7 +358,7 @@
     {
       "upstream": "app/lib/kakao-set-zeile.server.js",
       "klasse": "K1",
-      "sha256": "91e0ddb04c8681f9abecf08755b7da1ac54651e9dcc1884029c5446a9c164207"
+      "sha256": "84ee7fbf729e456a81a9d783e7ebc3e36e82f2f1835e882b225f3fc862ae7c13"
     },
     {
       "upstream": "app/lib/partnercode-daten.server.js",

@@ -1,9 +1,11 @@
 import {CartForm} from '@shopify/hydrogen';
 import {
   KAKAO_NORMALFORM_MAX,
+  KAKAO_EINZEL,
   KAKAO_ZEILEN,
   SET_GROESSE_MIN,
   UMRECHNUNGS_LAENDER,
+  UMRECHNUNG_EINHEIT_CENT,
   kakaoFestbetragGetroffen,
   kakaoPreisschutz,
   kakaoSetArt,
@@ -18,8 +20,9 @@ import {istBrutto} from '~/lib/preismodus';
 /*
  * Stellt nach jeder Zeilen-Aktion die Kakao-Normalform her (Regel und Messung
  * in ~/lib/kakao-set-zeile.js). Aufgerufen aus der Warenkorb-Action
- * (routes/cart.jsx) und dem Warenkorb-Permalink (routes/cart.$lines.jsx) —
- * dieselben zwei Türen wie bei den Qi-Master-Add-ons.
+ * (routes/cart.jsx) und dem Warenkorb-Permalink (routes/cart.$lines.jsx),
+ * während einer Aktion auch aus dem Code-Link (routes/discount.$code.jsx) und
+ * vor der Kasse (routes/cart.attribution.jsx, kakaoVorDerKasse).
  *
  * WARUM AM WARENKORB UND NICHT IN DER KAUFFORM: die 2x/3x-Auswahl der
  * Kaufseite ist nur EIN Weg zu Menge 2/3. Der Stepper im Warenkorb, ein
@@ -114,6 +117,34 @@ import {istBrutto} from '~/lib/preismodus';
  * Gilt der Code auf den Einzelzeilen nicht (abgelaufen, deaktiviert), zählt der
  * Warenkorb wie ohne Code. Die Liste steht nur in dieser .server-Datei und
  * erreicht den Browser nie.
+ *
+ * AKTION AUF DER EINZELPACKUNG (22.12.2026, Weihnachtsspecial Awake): läuft ein
+ * Aktionsrabatt, reicht der Aufrufer `aktion: true`. Dann entscheidet auch beim
+ * Festbetrag der gemessene Einzelweg (aktionsSchutz), und Weg 3 entfällt,
+ * weil er den Einzelweg nicht misst. Ein Partnercode greift auf dem Set, neben
+ * der Aktion nicht (dort meldet Shopify auch ihn als applicable: false). Ob und
+ * wie viel ein Code auf dem Set abzieht (5 bis 30 %), zeigt darum erst das Set
+ * selbst: es wird immer gelegt und die Summe des Warenkorbs davor und danach
+ * verglichen. Ist er teurer (kleiner Nachlass, Tippfehler, abgelaufen, Code für
+ * andere Ware), gehen die Zeilen zurück auf Einzelpackungen.
+ * Code-Eingabe und Code-Entfernen ordnen die Zeilen dann neu, und ein liegendes
+ * Set ab 4 Packungen wird dabei ebenso gegen den Einzelweg gemessen, auch wenn
+ * der Kunde seine Menge ändert oder es gerade in den Korb legt (`geaendert`,
+ * der Permalink legt den ganzen Korb neu). Ohne `aktion` bleibt alles wie vorher.
+ *
+ * GEMISCHT AB 4 PACKUNGEN WÄHREND DER AKTION (28.12.2026): mit 2 oder mehr
+ * Create liegt Awake einzeln und Create daneben als eigenes Set
+ * (kakaoGeteiltPlan, geteiltLegen). Nur so zählt Shopify jede Awake-Tüte zum
+ * Aktionspreis, ohne dass ein Rabatt geändert wird. Die Kakao-Zeilen gehen
+ * direkt dorthin, dann entscheidet ihr gemessener Betrag gegen das gemischte
+ * Set; ist er nicht kleiner, liegen wieder die Zeilen davor und alles läuft
+ * wie oben.
+ * MIT CODE liegen beide Formen nacheinander und es zählt der ganze Warenkorb:
+ * Shopify nimmt für ihn die Aktion oder den Code, nie beides. Awake zum
+ * Aktionspreis nimmt also auch einem QiOne seinen Code (gemessen 28.12.2026,
+ * 2+2 und QiOne mit DNX: 1.389,10 € im gemischten Set, 1.438 € geteilt).
+ * Alles zur Aktion steht nur in dieser .server-Datei: kakao-set-zeile.js lädt
+ * jede Seite mit.
  */
 const ZEILEN_AKTIONEN = new Set([
   CartForm.ACTIONS.LinesAdd,
@@ -181,6 +212,11 @@ ${KAKAO_HANDLES.map(
 const ZEILEN_QUERY = `
   query KakaoSetZeilen($cartId: ID!) {
     cart(id: $cartId) {
+      cost {
+        totalAmount {
+          amount
+        }
+      }
       discountCodes {
         code
         applicable
@@ -195,6 +231,7 @@ const ZEILEN_QUERY = `
           }
           merchandise {
             ... on ProductVariant {
+              id
               product {
                 handle
               }
@@ -307,6 +344,7 @@ function zeileAusKnoten(z) {
   const handle = z.merchandise?.product?.handle;
   return {
     id: z.id,
+    varianteId: z.merchandise?.id,
     quantity: z.quantity,
     // BF-Deal-Zeilen (Merkmal _bf_deal) rechnet die Normalform nie mit: der
     // BF-Code gilt nur auf genau diesem Set, ein Umlegen auf ein größeres Set
@@ -314,6 +352,8 @@ function zeileAusKnoten(z) {
     // 20261119, Kundin NL: ab 2 Bundles Normalpreis). Der Präfix macht die
     // Zeile für KAKAO_ZEILEN unsichtbar und auch nicht zur fremden Kakao-Zeile.
     handle: istBfDealKnoten(z) && handle ? `bf-deal:${handle}` : handle,
+    // Was der Kunde für die Zeile zahlt, nach allen Rabatten.
+    netto,
     // Betrag der Zeile VOR einem Code (nach der Automatik): damit wird das
     // Set verglichen, denn auf dem Set greift der Code ja noch dazu.
     vorCode: Number.isFinite(netto) ? netto + code : NaN,
@@ -330,6 +370,8 @@ async function korbLesen(storefront, cartId, messung) {
   return {
     zeilen: (cart?.lines?.nodes || []).map(zeileAusKnoten),
     codes: cart?.discountCodes || [],
+    // Was der Kunde für den ganzen Warenkorb zahlt, nach allen Rabatten.
+    summeCent: Math.round(Number.parseFloat(cart?.cost?.totalAmount?.amount) * 100),
   };
 }
 
@@ -381,10 +423,11 @@ const einzelwegGilt = (codes) => einzelwegCodes(codes).some((c) => c.applicable)
  * Ja, wenn ein Code der Einzelweg-Liste dabei ist oder die Liste leer wird und
  * vorher einer lag. Nur der zweite Fall kostet eine Abfrage, und nur beim
  * Entfernen. Alles andere läuft wie ohne diesen Schritt.
- * @param {{cart: any, storefront: any, codes: string[], messung?: object}} args
+ * Während einer Aktion (Kopf der Datei) wirkt jede Code-Aktion.
+ * @param {{cart: any, storefront: any, codes: string[], aktion?: boolean, messung?: object}} args
  */
-export async function kakaoCodeAktionWirkt({cart, storefront, codes, messung}) {
-  if (codes.some(istKakaoEinzelwegCode)) return true;
+export async function kakaoCodeAktionWirkt({cart, storefront, codes, aktion, messung}) {
+  if (aktion === true || codes.some(istKakaoEinzelwegCode)) return true;
   const cartId = cart?.getCartId?.();
   if (codes.length || !cartId || !storefront) return false;
   try {
@@ -428,6 +471,350 @@ async function einzelformAufheben({cart, storefront, cartId, zeilen, plan, messu
   }
   return r;
 }
+
+/**
+ * Schritt 1: je Sorte EINE Einzelpackungs-Zeile mit der Gesamtmenge, in EINER
+ * Mutation (Menge 0 entfernt die übrigen Zeilen derselben Sorte), eine zweite
+ * Sorte kommt als neue Zeile dazu. Scheitert nur diese, liegt wieder der Stand
+ * davor im Warenkorb.
+ * @returns {Promise<{ok: boolean, r: any}>} r: letzte Antwort oder null
+ */
+async function einzelformLegen({cart, storefront, cartId, zeilen, plan, messung}) {
+  const aendern = [];
+  for (const z of plan.einzelform) {
+    const v = await variante(storefront, z.handle, messung);
+    if (!v) {
+      warnen(`${z.handle} nicht auflösbar - Warenkorb bleibt wie er ist`);
+      return {ok: false, r: null};
+    }
+    aendern.push({id: z.id, merchandiseId: v.id, quantity: z.quantity});
+  }
+  for (const id of plan.entfernen) aendern.push({id, quantity: 0});
+  const anlegen = [];
+  for (const z of plan.hinzu) {
+    const v = await variante(storefront, z.handle, messung);
+    if (!v) {
+      warnen(`${z.handle} nicht auflösbar - Warenkorb bleibt wie er ist`);
+      return {ok: false, r: null};
+    }
+    anlegen.push({merchandiseId: v.id, quantity: z.quantity});
+  }
+  let letzte = null;
+  try {
+    if (aendern.length) {
+      zaehle(messung, 'mutationen');
+      const r = await cart.updateLines(aendern, {cartId});
+      if (gescheitert(r)) {
+        warnen(`Einzelform gescheitert: ${JSON.stringify(r?.errors || r?.userErrors || [])}`);
+        return {ok: false, r: null};
+      }
+      letzte = r;
+    }
+    if (anlegen.length) {
+      zaehle(messung, 'mutationen');
+      const r = await cart.addLines(anlegen, {cartId});
+      if (gescheitert(r)) {
+        warnen(`Einzelform (neue Zeile) gescheitert: ${JSON.stringify(r?.errors || r?.userErrors || [])}`);
+        const davor = await einzelformAufheben({cart, storefront, cartId, zeilen, plan, messung});
+        return {ok: false, r: davor ?? letzte};
+      }
+      letzte = r;
+    }
+    return {ok: true, r: letzte};
+  } catch (e) {
+    warnen(`Einzelform abgebrochen: ${e?.message || e}`);
+    const davor = kakaoVon(zeilen);
+    const soll = [
+      ...davor
+        .filter((z) => !plan.entfernen.includes(z.id))
+        .map((z) => plan.einzelform.find((x) => x.id === z.id) || z),
+      ...plan.hinzu,
+    ];
+    return nachAbbruch({cart, storefront, cartId, davor, soll, messung});
+  }
+}
+
+/**
+ * Liegt ein Set mit Awake im Warenkorb (nur Awake hat die Aktion)? Mit
+ * `geaendert` ({id} je Zeile) zählt nur ein Set, dessen Zeile der Kunde gerade
+ * geändert hat.
+ */
+function liegtSet(zeilen, geaendert) {
+  return zeilen.some((z) => {
+    if (!kakaoSetArt(z.handle)?.je.awake) return false;
+    return !geaendert || geaendert.some((g) => g?.id === z.id);
+  });
+}
+
+/** Liegt ein Set mit 2 oder 3 Packungen? */
+const klein = (zeilen) =>
+  zeilen.some((z) => kakaoSetArt(z.handle)?.packungen < SET_GROESSE_MIN);
+
+/** Ein einzelner Ausfall von Shopify zählt während der Aktion nicht. */
+const zweimal = (tu) => tu().catch(tu);
+/** Dieselben Zeilen, jede mit ihrer `variante` (null: nicht auflösbar). */
+const mitVarianten = (storefront, zeilen, messung) =>
+  Promise.all(
+    zeilen.map(async (z) => ({
+      ...z,
+      variante: z.variante ?? (await variante(storefront, z.handle, messung)),
+    })),
+  );
+const kakaoVon = (zeilen) => zeilen.filter((z) => KAKAO_ZEILEN[z.handle]);
+const gleicheZeile = (x, y) => x.handle === y.handle && x.quantity === y.quantity;
+const gleicheForm = (xs, ys) =>
+  xs.length === ys.length && xs.every((x) => ys.some((y) => gleicheZeile(x, y)));
+
+/** Mehr zieht die Mengenautomatik nie ab: 30 % ab 4, 159 statt 228 € bei 3. */
+const MENGENAUTOMATIK_MAX = 0.31;
+
+/** Diese Ablehnungen vergleichen Preise ohne Code; mit Code misst der Warenkorb. */
+const MIT_CODE_MESSEN = [
+  'nie_teurer',
+  'nie_teurer_als_umrechnung',
+  'nie_billiger_als_umrechnung',
+];
+
+/**
+ * kakaoPreisschutz während einer Aktion (Weihnachtsspecial Awake bis
+ * 31.12.2026): ihr Rabatt auf der Einzelpackung kann den Einzelweg billiger
+ * machen als den Festbetrag (4 Awake 156 statt 213 €). Der gilt dann nur, wenn
+ * er höchstens um seine Rundung (UMRECHNUNG_EINHEIT_CENT je Set-Stück, 213 gegen
+ * 212,80 €) über dem Einzelweg liegt. Mit einem Code (mitCode) sagt der Preis
+ * des Sets allein nichts: dann ist es hier frei und wird im Warenkorb gemessen.
+ * Ist gemessen, um wie viel er mit dem Set teurer ist (mehrCent), gilt nur das.
+ * Für 2 und 3 Packungen mit Awake ebenso (mit 5 % kostet das Set 2+1 151,05 €,
+ * einzeln sind es 154 €) und in umgerechneter Währung auch darüber (GB, 3+1 mit
+ * 30 %: im Set 156,10 GBP, einzeln 198,80 GBP).
+ * @param {any} p  wie kakaoPreisschutz, dazu je, aktion, mitCode, mehrCent
+ * @returns {{ok: boolean, grund: string}}
+ */
+function aktionsSchutz({aktion, mitCode, mehrCent, je, ...p}) {
+  const schutz = kakaoPreisschutz(p);
+  if (aktion !== true) return schutz;
+  if (mitCode && je.awake && (p.packungen < SET_GROESSE_MIN || p.umgerechnet)) {
+    if (mehrCent === undefined) {
+      return MIT_CODE_MESSEN.includes(schutz.grund) ? {ok: true, grund: 'wird_gemessen'} : schutz;
+    }
+    return mehrCent <= 0
+      ? {ok: true, grund: 'gemessen'}
+      : {ok: false, grund: 'nie_teurer_als_aktion'};
+  }
+  if (schutz.grund !== 'anker_festbetrag') return schutz;
+  const mehr = mehrCent ?? (mitCode ? 0 : p.setCent - p.zeileCent);
+  return mehr > UMRECHNUNG_EINHEIT_CENT * (p.setStueck || 1)
+    ? {ok: false, grund: 'nie_teurer_als_aktion'}
+    : schutz;
+}
+
+/**
+ * Während einer Aktion auf der Awake-Einzelpackung: Awake einzeln, Create
+ * daneben als eigenes Set („jede Awake-Tüte 39 €, Create zum normalen
+ * Paketpreis", Elina EL-20261219-5fdfd224). Liegen beide Sorten einzeln, nimmt
+ * Shopify ab 4 Packungen mit 2 oder mehr Create die Mengenautomatik für alle
+ * Tüten; ein Create-Set trägt sie nicht. Gemessen 28.12.2026: 2+2 200 statt
+ * 213 €, 3+3 276 statt 319 €.
+ *
+ * @param {Array<{handle: string, quantity: number}>} zeilen
+ * @returns {null | {kakao: Array<object>,
+ *   soll: Array<{handle: string, quantity: number}>,
+ *   gemischt: Array<{handle: string, quantity: number}>,
+ *   einzeln: Array<{handle: string, quantity: number}>}}
+ *   soll: die geteilte Form, gemischt: die Set-Zeilen, die sonst lägen,
+ *   einzeln: dieselben Create als Einzelpackungen. null: unter 4 Packungen, kein
+ *   Awake, unter 2 Create oder eine fremde Kakao-Zeile (dann nie ein Set, wie
+ *   in kakaoZeilenPlan).
+ */
+function kakaoGeteiltPlan(zeilen) {
+  const kakao = kakaoVon(zeilen);
+  const menge = (sorte) =>
+    kakao.reduce((n, z) => n + KAKAO_ZEILEN[z.handle][sorte] * (Number(z.quantity) || 0), 0);
+  const je = {awake: menge('awake'), create: menge('create')};
+  if (je.awake < 1 || je.create < 2 || je.awake + je.create < SET_GROESSE_MIN) return null;
+  if (zeilen.some((z) => z.handle?.startsWith('crystal-cacao') && !KAKAO_ZEILEN[z.handle])) {
+    return null;
+  }
+  const gemischt = kakaoSollZeilen(je);
+  const sets = kakaoSollZeilen({awake: 0, create: je.create});
+  if (!gemischt || !sets) return null;
+  return {
+    kakao,
+    gemischt,
+    soll: [{handle: KAKAO_EINZEL.awake, quantity: je.awake}, ...sets],
+    einzeln: [{handle: KAKAO_EINZEL.create, quantity: je.create}],
+  };
+}
+
+/**
+ * Scheitert ein Umlegen oder bleibt die Antwort aus, zählt, was wirklich liegt:
+ * steht `soll` schon, bleibt es, sonst gehen die Zeilen zurück auf `davor`.
+ * So fehlt keine Packung und keine liegt doppelt.
+ * @returns {Promise<{ok: boolean, r: any}>} ok: `soll` liegt
+ */
+async function nachAbbruch({cart, storefront, cartId, davor, soll, messung}) {
+  const liegen = kakaoVon(await zweimal(() => zeilenLesen(storefront, cartId, messung)));
+  if (gleicheForm(soll, liegen)) return {ok: true, r: null};
+  const fehlt = davor.filter((z) => !liegen.some((l) => l.id === z.id && gleicheZeile(l, z)));
+  const umkehr = [
+    ...(await mitVarianten(storefront, fehlt, messung)).map((z) => ({
+      id: z.id,
+      merchandiseId: z.variante.id,
+      quantity: z.quantity,
+    })),
+    ...liegen.filter((l) => !davor.some((z) => z.id === l.id)).map(({id}) => ({id, quantity: 0})),
+  ];
+  if (!umkehr.length) return {ok: false, r: null};
+  return zweimal(async () => {
+    zaehle(messung, 'mutationen');
+    const r = await cart.updateLines(umkehr, {cartId});
+    if (gescheitert(r)) throw new Error(JSON.stringify(r?.errors || r?.userErrors || []));
+    return {ok: false, r};
+  });
+}
+
+/**
+ * Legt die Kakao-Zeilen auf genau die Zeilen `soll`, je {handle, quantity,
+ * variante}: vorhandene an Ort in EINER Mutation, danach fehlende als neue
+ * Zeile (die fehlen nur, wenn keine Zeile entfällt). Scheitert ein Schritt,
+ * entscheidet nachAbbruch; liegt danach nicht `soll`, folgt genau ein zweiter
+ * Versuch an den frisch gelesenen Zeilen.
+ * @returns {Promise<{ok: boolean, r: any}>} r: letzte Antwort, null ohne Mutation
+ */
+async function zeilenUmlegen({cart, storefront, cartId, kakao, soll, messung, nochmal = true}) {
+  const frei = [...kakao];
+  const nimm = (pruefe) => {
+    const i = frei.findIndex(pruefe);
+    return i < 0 ? null : frei.splice(i, 1)[0];
+  };
+  // Trägt eine Soll-Zeile ihre id (Rückweg), kommt sie auf dieselbe Zeile.
+  const zuordnung = soll.map((s) => ({s, zeile: nimm((z) => z.id === s.id)}));
+  for (const e of zuordnung) e.zeile ??= nimm((z) => z.handle === e.s.handle);
+  for (const e of zuordnung) e.zeile ??= nimm(() => true);
+  const bewegt = zuordnung.filter(({s, zeile}) => zeile && !gleicheZeile(zeile, s));
+  const anlegen = zuordnung.filter(({zeile}) => !zeile);
+  const auf = (id, {variante: v, quantity}) => ({id, merchandiseId: v.id, quantity});
+  const weg = ({id}) => ({id, quantity: 0});
+  let r = null;
+  const mutiere = async (art, zeilen) => {
+    if (!zeilen.length) return;
+    zaehle(messung, 'mutationen');
+    const antwort = await cart[art](zeilen, {cartId});
+    if (gescheitert(antwort)) {
+      throw new Error(JSON.stringify(antwort?.errors || antwort?.userErrors || []));
+    }
+    r = antwort;
+  };
+  try {
+    const schritte = [
+      ['updateLines', [...bewegt.map(({s, zeile}) => auf(zeile.id, s)), ...frei.map(weg)]],
+      ['addLines', anlegen.map(({s}) => ({merchandiseId: s.variante.id, quantity: s.quantity}))],
+    ];
+    // Nur Create: die Reihenfolge wie ohne Aktion.
+    if (!soll.some((z) => KAKAO_ZEILEN[z.handle].awake)) schritte.reverse();
+    for (const schritt of schritte) await mutiere(...schritt);
+    return {ok: true, r};
+  } catch (e) {
+    warnen(`Zeilen umlegen gescheitert: ${e?.message || e}`);
+  }
+  const u = await nachAbbruch({cart, storefront, cartId, davor: kakao, soll, messung});
+  // Nur die Antwort ging verloren: die letzte davor ist veraltet, also neu lesen
+  // lassen. Sonst läge das Create-Set ein zweites Mal (322 statt 200 €).
+  if (u.ok) return {ok: true, r: {cart: {id: cartId}}};
+  r = u.r ?? r;
+  if (!nochmal) return {ok: false, r};
+  const liegen = kakaoVon(await zweimal(() => zeilenLesen(storefront, cartId, messung)));
+  const neu = {cart, storefront, cartId, kakao: liegen, soll, messung, nochmal: false};
+  const zweiter = await zeilenUmlegen(neu);
+  return {ok: zweiter.ok, r: zweiter.r ?? r};
+}
+
+/**
+ * Aktion, gemischt ab 4 Packungen: Awake einzeln, Create als eigenes Set (Kopf
+ * der Datei). So bleibt es nur, wenn die Aktion auf Awake wirklich abzieht (mehr
+ * als die Mengenautomatik je gibt), das Create-Set weniger kostet als seine
+ * Einzelpackungen und alles zusammen weniger als das gemischte Set.
+ * Mit Code (mitCode) wird auch das gemischte Set gelegt und gemessen, verglichen
+ * wird der ganze Warenkorb (1 Awake + 5 Create mit 5 %: 305 € geteilt, 303,05 €
+ * im gemischten Set). Ist es so nicht teurer, bleibt es, wenn neben ihm ein Code
+ * gilt oder die Aktion ihn sonst auf anderer Ware verdrängt.
+ * @returns {Promise<{liegt: boolean, r: any}>} liegt: so bleibt der Warenkorb,
+ *   sonst liegen die Zeilen davor. r: letzte Antwort, null ohne Mutation
+ */
+async function geteiltLegen({cart, storefront, cartId, zeilen, mitCode, messung}) {
+  const plan = kakaoGeteiltPlan(zeilen);
+  if (!plan) return {liegt: false, r: null};
+  const varianten = new Map();
+  const mitVariante = (liste) =>
+    Promise.all(
+      liste.map(async (z) => {
+        if (!varianten.has(z.handle)) varianten.set(z.handle, variante(storefront, z.handle, messung));
+        return {...z, variante: await varianten.get(z.handle)};
+      }),
+    );
+  const [soll, gemischt, davor, einzeln] = await Promise.all(
+    [plan.soll, plan.gemischt, plan.kakao, plan.einzeln].map(mitVariante),
+  );
+  if (
+    !soll.every((s) => s.variante?.availableForSale) ||
+    ![...soll, ...gemischt, ...einzeln].every(
+      (s) => s.variante?.price?.currencyCode === davor[0].waehrung,
+    ) ||
+    !davor.every((z) => z.variante)
+  ) {
+    return {liegt: false, r: null};
+  }
+
+  let stand = null;
+  let r = null;
+  const lege = async (nach) => {
+    const kakao = await mitVariante(kakaoVon(stand?.zeilen || zeilen));
+    const u = await zeilenUmlegen({cart, storefront, cartId, kakao, soll: nach, messung});
+    r = u.r ?? r;
+    if (mitCode && (u.r || !stand)) {
+      stand = await zweimal(() => korbLesen(storefront, cartId, messung));
+    } else if (u.r) {
+      stand = {zeilen: await zweimal(() => zeilenNach(storefront, r, messung))};
+    }
+    return u.ok;
+  };
+  const listenCent = (liste) =>
+    liste.reduce((n, s) => n + Math.round(s.variante.price.amount * 100) * s.quantity, 0);
+  const kostet = () => {
+    const cent = (pruefe) =>
+      kakaoVon(stand?.zeilen || zeilen)
+        .filter(pruefe)
+        .reduce((n, z) => n + Math.round(z.netto * 100), 0);
+    const kakao = cent(() => true);
+    const awake = cent((z) => z.handle === KAKAO_EINZEL.awake);
+    const codeGilt = Boolean(stand?.codes?.some((c) => c.applicable));
+    return {kakao, awake, codeGilt, alles: mitCode ? stand.summeCent : kakao};
+  };
+
+  const setGeht = gemischt.every((s) => s.variante.availableForSale);
+  let set = {alles: setGeht ? listenCent(gemischt) : Infinity};
+  let geteilt;
+  // Zuerst, was schon liegt: das spart eine Mutation.
+  const formen = gleicheForm(plan.kakao, plan.soll) ? [soll, gemischt] : [gemischt, soll];
+  for (const form of mitCode && setGeht ? formen : [soll]) {
+    if (!(await lege(form))) return {liegt: false, r};
+    if (form === soll) geteilt = kostet();
+    else set = kostet();
+  }
+  const wirkt = geteilt.awake < listenCent(soll.slice(0, 1)) * (1 - MENGENAUTOMATIK_MAX);
+  let bleibt = null;
+  if (geteilt.alles < set.alles) {
+    if (wirkt && geteilt.kakao - geteilt.awake < listenCent(einzeln)) bleibt = soll;
+  } else if (mitCode && (wirkt || set.codeGilt)) {
+    bleibt = gemischt;
+  }
+  if (bleibt && (await lege(bleibt))) return {liegt: true, r};
+  // Ist davon etwas ausverkauft, bleibt das gemischte Set (2+2 213 statt 244 €).
+  if (!(await lege(davor))) await lege(gemischt);
+  return {liegt: false, r};
+}
+
+/** Der Plan, der die Kakao-Zeilen auf Einzelpackungen stellt, ohne Set. */
+const nurEinzelform = (zeilen) => kakaoZeilenPlan([...zeilen, NUR_SCHRITT_1]);
 
 /**
  * Preis (Cent) des billigsten Sorten-Sets derselben Packungszahl im Markt
@@ -540,10 +927,13 @@ async function normalformDirekt({cart, storefront, cartId, zeilen, kandidat, mes
 /**
  * @param {{cart: any, storefront: any, env?: Record<string, string>,
  *   action: string, result: any, codeWirkt?: boolean, direkt?: boolean,
- *   messung?: object}} args
+ *   aktion?: boolean, geaendert?: Array<{id?: string}>, messung?: object}} args
  *   action: Zeilen-Aktion oder DiscountCodesUpdate.
  *   codeWirkt: Eine Code-Aktion wirkt nur damit, siehe kakaoCodeAktionWirkt.
  *   direkt: Weg 3 (Festbetrag-Anker in einer Mutation), nur auf Wunsch.
+ *   aktion: ein Aktionsrabatt auf der Einzelpackung läuft (Kopf der Datei).
+ *   geaendert: die Zeilen der Kundenaktion, nur während der Aktion gelesen. Fehlt
+ *   es bei LinesAdd (Permalink, Kasse), gilt jede Zeile als gerade gelegt.
  *   messung: zählt Mutationen und Abfragen dieses Schritts mit.
  */
 export async function legeKakaoSetZeile({
@@ -554,6 +944,8 @@ export async function legeKakaoSetZeile({
   result,
   codeWirkt = false,
   direkt = false,
+  aktion = false,
+  geaendert,
   messung,
 }) {
   const cartId = result?.cart?.id;
@@ -563,19 +955,65 @@ export async function legeKakaoSetZeile({
 
   let neu = result;
   try {
-    const korb = await korbNach(storefront, result, messung);
+    const sicher = aktion === true ? zweimal : (tu) => tu();
+    const lies = () => sicher(() => korbLesen(storefront, cartId, messung));
+    const korb = await sicher(() => korbNach(storefront, result, messung));
     let {zeilen} = korb;
     let einzelweg = einzelwegCodes(korb.codes).length > 0;
-    let plan = kakaoZeilenPlan(einzelweg ? [...zeilen, NUR_SCHRITT_1] : zeilen);
+    const mitCode = korb.codes.some((c) => c?.code);
+    // Aktion, gemischt ab 4 Packungen: true, wenn der Warenkorb so fertig ist.
+    const teile = async () => {
+      if (aktion !== true) return false;
+      const geteilt = await geteiltLegen({
+        cart,
+        storefront,
+        cartId,
+        zeilen,
+        mitCode,
+        messung,
+      });
+      neu = geteilt.r ?? neu;
+      if (geteilt.r && !geteilt.liegt) {
+        zeilen = await zweimal(() => zeilenNach(storefront, neu, messung));
+      }
+      return geteilt.liegt;
+    };
+    if (!einzelweg && (await teile())) return neu;
+    let plan = einzelweg ? nurEinzelform(zeilen) : kakaoZeilenPlan(zeilen);
     if (einzelweg && !plan && !einzelwegGilt(korb.codes)) {
       einzelweg = false;
+      if (await teile()) return neu;
       plan = kakaoZeilenPlan(zeilen);
     }
-    if (!plan) return result;
+    // Aktion: steht die Normalform schon als Set ab 4 Packungen, geht auch es
+    // über die Einzelpackungen. Verglichen wird, was der Warenkorb kostet. Mit
+    // Code hängt das auch an der übrigen Ware, also bei jeder Zeilen-Aktion.
+    let liegend;
+    const beruehrt = liegtSet(zeilen, codeAktion ? null : geaendert || []);
+    // Gerade gelegt hat es noch keine id in `geaendert`, nur seine Variante.
+    const gelegt =
+      action === CartForm.ACTIONS.LinesAdd &&
+      liegtSet(
+        zeilen,
+        geaendert && zeilen.filter((z) => geaendert.some((g) => g?.merchandiseId === z.varianteId)),
+      );
+    if (!plan && aktion === true && (beruehrt || gelegt || (mitCode && liegtSet(zeilen)))) {
+      // Kann das Set billiger sein, muss es auflösbar sein, sonst käme es nicht
+      // zurück. Ohne Code, ab 4 Packungen und mit höchstens 1 Create ist es das nie.
+      if (mitCode || klein(zeilen) || kakaoGeteiltPlan(zeilen)) {
+        const sets = await mitVarianten(storefront, kakaoVon(zeilen), messung);
+        if (!sets.every((z) => z.variante)) return neu;
+      }
+      liegend = await lies();
+      plan = nurEinzelform(zeilen);
+    }
+    if (!plan) return neu;
+    // Gemessen: um wie viel ist der Warenkorb mit dem Set teurer?
+    let mehrCent;
 
     // Weg 3: steht der Festbetrag-Anker fest, die Soll-Zeilen gleich an Ort.
     const umweg = plan.einzelform.length || plan.entfernen.length || plan.hinzu.length;
-    if (direkt === true && !direktAus(env) && plan.kandidat && umweg) {
+    if (direkt === true && !aktion && !direktAus(env) && plan.kandidat && umweg) {
       const d = await normalformDirekt({
         cart,
         storefront,
@@ -592,58 +1030,36 @@ export async function legeKakaoSetZeile({
       }
     }
 
-    // Schritt 1: je Sorte EINE Einzelpackungs-Zeile mit der Gesamtmenge, in
-    // EINER Mutation (Menge 0 entfernt die übrigen Zeilen derselben Sorte).
+    // Schritt 1: die Einzelpackungen (einzelformLegen).
     if (plan.einzelform.length || plan.entfernen.length || plan.hinzu.length) {
-      const aendern = [];
-      for (const z of plan.einzelform) {
-        const v = await variante(storefront, z.handle, messung);
-        if (!v) {
-          warnen(`${z.handle} nicht auflösbar - Warenkorb bleibt wie er ist`);
-          return neu;
-        }
-        aendern.push({id: z.id, merchandiseId: v.id, quantity: z.quantity});
+      const s1 = await einzelformLegen({cart, storefront, cartId, zeilen, plan, messung});
+      neu = s1.r ?? neu;
+      if (!s1.ok && liegend) {
+        // Aktion: liegt das Set noch, genau ein zweiter Versuch, frisch gelesen.
+        zeilen = (await lies()).zeilen;
+        const nochmal = liegtSet(zeilen) && nurEinzelform(zeilen);
+        if (!nochmal) return neu;
+        const s2 = await einzelformLegen({cart, storefront, cartId, zeilen, plan: nochmal, messung});
+        neu = s2.r ?? neu;
+        s1.ok = s2.ok;
       }
-      for (const id of plan.entfernen) aendern.push({id, quantity: 0});
-      const anlegen = [];
-      for (const z of plan.hinzu) {
-        const v = await variante(storefront, z.handle, messung);
-        if (!v) {
-          warnen(`${z.handle} nicht auflösbar - Warenkorb bleibt wie er ist`);
-          return neu;
-        }
-        anlegen.push({merchandiseId: v.id, quantity: z.quantity});
-      }
-      if (aendern.length) {
-        zaehle(messung, 'mutationen');
-        const r = await cart.updateLines(aendern, {cartId});
-        if (gescheitert(r)) {
-          warnen(`Einzelform gescheitert: ${JSON.stringify(r?.errors || r?.userErrors || [])}`);
-          return neu;
-        }
-        neu = r;
-      }
-      if (anlegen.length) {
-        zaehle(messung, 'mutationen');
-        const r = await cart.addLines(anlegen, {cartId});
-        if (gescheitert(r)) {
-          warnen(`Einzelform (neue Zeile) gescheitert: ${JSON.stringify(r?.errors || r?.userErrors || [])}`);
-          if (!einzelweg) return neu;
-          return (
-            (await einzelformAufheben({cart, storefront, cartId, zeilen, plan, messung})) ?? neu
-          );
-        }
-        neu = r;
-      }
+      if (!s1.ok) return neu;
       if (einzelweg) {
-        const danach = await korbNach(storefront, neu, messung);
+        const danach = await sicher(() => korbNach(storefront, neu, messung));
         if (einzelwegGilt(danach.codes)) return neu;
         zeilen = danach.zeilen;
+        if (await teile()) return neu;
+        plan = kakaoZeilenPlan(zeilen);
+        if (!plan?.kandidat) return neu;
+      } else if (liegend) {
+        const einzeln = await lies();
+        mehrCent = liegend.summeCent - einzeln.summeCent;
+        zeilen = einzeln.zeilen;
         plan = kakaoZeilenPlan(zeilen);
         if (!plan?.kandidat) return neu;
       } else {
         if (!plan.kandidat) return neu;
-        zeilen = await zeilenNach(storefront, neu, messung);
+        zeilen = await sicher(() => zeilenNach(storefront, neu, messung));
       }
     }
 
@@ -689,9 +1105,10 @@ export async function legeKakaoSetZeile({
     const waehrungGleich =
       sets.every((s) => s.variante.price?.currencyCode === waehrung) &&
       einzelZeilen.every((z) => z.waehrung === waehrung);
-    const schutz = waehrungGleich
-      ? kakaoPreisschutz({
+    const angaben = waehrungGleich
+      ? {
           packungen: kandidat.packungen,
+          je: kandidat.je,
           gemischt: kandidat.gemischt,
           setCent,
           zeileCent,
@@ -701,17 +1118,56 @@ export async function legeKakaoSetZeile({
           ),
           setStueck: sets.reduce((summe, s) => summe + s.quantity, 0),
           festbetrag,
+          aktion,
+          mitCode,
+          mehrCent,
           sortenSetCent:
             kandidat.gemischt && kandidat.packungen < SET_GROESSE_MIN
               ? await sortenSetUntergrenzeCent(storefront, kandidat.packungen, waehrung, messung)
               : undefined,
-        })
-      : {ok: false, grund: 'waehrung'};
+        }
+      : null;
+    let schutz = angaben ? aktionsSchutz(angaben) : {ok: false, grund: 'waehrung'};
+    // Ein Set, dessen Menge der Kunde nicht geändert hat, kommt zurück, wenn es
+    // nicht teurer ist, auch wo der Preisschutz es nicht neu legen würde
+    // (umgerechnete Preise). Galt auf ihm ein Code, dann auch nach einer Änderung,
+    // und mit 2 oder 3 Packungen immer (USD: 1+1 im Set 139, einzeln 148).
+    const lagSchon =
+      !beruehrt ||
+      kandidat.packungen < SET_GROESSE_MIN ||
+      liegend?.codes.some((c) => c.applicable);
+    if (lagSchon && mehrCent <= 0) schutz = {ok: true, grund: 'lag_schon'};
     if (!schutz.ok) {
       warnen(
         `${benannt} ${setCent / 100} gegen Einzelzeile ${zeileCent / 100} ${waehrung} - ` +
           `Einzelpackung bleibt (${schutz.grund})`,
       );
+      return neu;
+    }
+
+    // Zieht der Code auf dem Set wirklich ab? Das zeigt nur die Summe davor
+    // und danach (Kopf der Datei). Beim liegenden Set ist sie schon gemessen.
+    // Ist die Einzelpackung nicht zu haben, gäbe es keinen Rückweg: kein Versuch.
+    if (aktion === true && mitCode) {
+      const messen = mehrCent === undefined;
+      let einzeln = einzelZeilen;
+      if (messen && liegtSet(sets)) {
+        einzeln = await mitVarianten(storefront, einzeln, messung);
+        if (!einzeln.every((z) => z.variante?.availableForSale)) return neu;
+      }
+      const lege = async (kakao, soll) => {
+        const u = await zeilenUmlegen({cart, storefront, cartId, kakao, soll, messung});
+        neu = u.r ?? neu;
+        return u.ok;
+      };
+      const davorCent = messen ? (await lies()).summeCent : undefined;
+      if (!(await lege(einzeln, sets)) || !messen) return neu;
+      const danach = await lies();
+      const mehr = danach.summeCent - davorCent;
+      if (!aktionsSchutz({...angaben, mehrCent: mehr}).ok) {
+        warnen(`${benannt}: Code zieht nicht ab, ${mehr / 100} ${waehrung} teurer - Einzelpackung`);
+        await lege(kakaoVon(danach.zeilen), await mitVarianten(storefront, einzeln, messung));
+      }
       return neu;
     }
 
@@ -725,8 +1181,8 @@ export async function legeKakaoSetZeile({
         extra.map((s) => ({merchandiseId: s.variante.id, quantity: s.quantity})),
         {cartId},
       );
-      if (!r?.cart || r?.errors?.length) {
-        warnen(`Set-Zeile anlegen gescheitert: ${JSON.stringify(r?.errors || [])}`);
+      if (gescheitert(r)) {
+        warnen(`Set-Zeile anlegen gescheitert: ${JSON.stringify(r?.errors || r?.userErrors || [])}`);
         return neu;
       }
     }
@@ -742,8 +1198,8 @@ export async function legeKakaoSetZeile({
       ],
       {cartId},
     );
-    if (!r?.cart || r?.errors?.length) {
-      warnen(`Set-Tausch gescheitert: ${JSON.stringify(r?.errors || [])}`);
+    if (gescheitert(r)) {
+      warnen(`Set-Tausch gescheitert: ${JSON.stringify(r?.errors || r?.userErrors || [])}`);
       if (extra.length) {
         // Die vorher angelegten Set-Zeilen wieder heraus: sonst lägen deren
         // Packungen zusätzlich zu den Einzelzeilen im Warenkorb.
@@ -767,6 +1223,39 @@ export async function legeKakaoSetZeile({
     warnen(`Lesefehler, Warenkorb unverändert: ${e?.message || e}`);
     return neu;
   }
+}
+
+/**
+ * Vor der Kasse: hat der Kunde seinen Warenkorb vor dem Beginn oder Ende der
+ * Aktion zuletzt angefasst, liegt noch die andere Form: vorher ein Set mit Awake
+ * (4 Awake 213 statt 156 €), nachher die geteilte (2+2 244 statt 213 €) oder
+ * mit Code die Einzelpackungen (212,80 statt 202,35 €). Dann läuft der
+ * Set-Schritt noch einmal, sonst passiert nichts, auch keine Abfrage. Ein Set
+ * mit Awake misst er auch mit geltendem Code: ob es so gemessen wurde oder noch
+ * von vor der Aktion liegt (202,35 statt 156 €), sieht man ihm nicht an.
+ * @param {{cart: any, storefront: any, env?: Record<string, string>, korb: any,
+ *   aktion: boolean}} args  korb: der gelesene Warenkorb
+ */
+export async function kakaoVorDerKasse({cart, storefront, env, korb, aktion}) {
+  const zeilen = (korb?.lines?.nodes || []).map(zeileAusKnoten);
+  const codes = korb?.discountCodes || [];
+  const plan = kakaoGeteiltPlan(zeilen);
+  const geteilt = Boolean(plan) && gleicheForm(plan.kakao, plan.soll);
+  const kandidat = aktion ? null : kakaoZeilenPlan(zeilen)?.kandidat;
+  const stimmt = aktion
+    ? geteilt || (!plan && !liegtSet(zeilen))
+    : !geteilt &&
+      !kandidat?.je.awake &&
+      !(kandidat?.packungen >= SET_GROESSE_MIN && codes.length);
+  if (stimmt) return;
+  await legeKakaoSetZeile({
+    cart,
+    storefront,
+    env,
+    action: CartForm.ACTIONS.LinesAdd,
+    result: {cart: {id: korb.id}},
+    aktion,
+  });
 }
 
 /**
@@ -891,10 +1380,10 @@ export async function kakaoPackungenEingabe({storefront, inputs, cart, messung})
  * Normalform entscheidet wie bisher.
  *
  * @param {{storefront: any, inputs: any, cart: any,
- *   env?: Record<string, string>, messung?: object}} args
+ *   env?: Record<string, string>, aktion?: boolean, messung?: object}} args
  */
-export async function kakaoStepperDirekt({storefront, inputs, cart, env, messung}) {
-  if (!cart || !storefront || aus(env) || direktAus(env)) return null;
+export async function kakaoStepperDirekt({storefront, inputs, cart, env, aktion, messung}) {
+  if (aktion || !cart || !storefront || aus(env) || direktAus(env)) return null;
   const wunsch = inputs?.kakaoPackungen;
   if (!wunsch || typeof wunsch !== 'object' || !wunsch.lineId) return null;
   // So schickt es der Stepper: genau seine Zeile, mit ihrer aktuellen Menge.
