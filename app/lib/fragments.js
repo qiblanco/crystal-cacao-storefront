@@ -217,6 +217,7 @@ export const CART_MUTATE_FRAGMENT = `
         quantity
         merchandise {
           ... on ProductVariant {
+            id
             product {
               handle
             }

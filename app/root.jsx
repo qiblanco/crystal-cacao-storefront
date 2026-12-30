@@ -72,6 +72,7 @@ import {
 } from '~/lib/preismodus';
 import '@fontsource-variable/open-sans';
 import {ladeWeihnachtsKasse} from '~/lib/weihnachtsspecial';
+import {korbNachAktion} from '~/lib/weihnachtsspecial-korb.server';
 
 /**
  * Endpoint der COOKIELOSEN Basis-Ebene (qiblanco-qpx-basis.js).
@@ -328,8 +329,6 @@ async function loadCriticalData({context}) {
  * @param {Route.LoaderArgs}
  */
 function loadDeferredData({context}) {
-  const {cart} = context;
-
   // SORTIMENTS-ZAUN: die Fußzeilen-Abfrage entfällt vollständig. Sie holte das
   // Shopify-Menü `footer` des Fremdshops samt Links auf checkout.qiblanco.com;
   // die Fußzeile rendert jetzt KAKAO_FUSSMENUE aus app/lib/kakao-zone.js.
@@ -345,7 +344,7 @@ function loadDeferredData({context}) {
   // Verbraucher macht eine fehlerhafte Quelle nicht harmlos — er nimmt ihr
   // nur den Faenger.
   return {
-    cart: cart.get(),
+    cart: korbNachAktion(context),
     footer: Promise.resolve(null),
   };
 }

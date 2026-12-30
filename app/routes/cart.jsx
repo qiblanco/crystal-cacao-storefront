@@ -7,7 +7,7 @@ import {
   hasAttributionConsent,
   persistAttributionOnCartResult,
 } from '~/lib/cart-attribution.server';
-import {setAlsEinzelpackungen} from '~/lib/weihnachtsspecial-korb.server';
+import {korbNachAktion} from '~/lib/weihnachtsspecial-korb.server';
 import {mergeCartAttributes} from '~/lib/checkout-tracking';
 import {
   kakaoCodeAktionWirkt,
@@ -16,6 +16,7 @@ import {
   kakaoVariantenVorladen,
   legeKakaoSetZeile,
 } from '~/lib/kakao-set-zeile.server';
+import {weihnachtsspecialZeitAktiv} from '~/lib/weihnachtsspecial';
 import {ABSENDER_MARKE} from '~/lib/kakao-zone';
 import {begrenzeAngebot} from '~/lib/angebot-limit.server';
 import {
@@ -174,6 +175,8 @@ export async function action({request, context}) {
   let status = 200;
   let result;
   let kakaoCodeWirkt = false;
+  // Läuft das Weihnachtsspecial, entscheidet der gemessene Einzelweg (K1).
+  const aktion = weihnachtsspecialZeitAktiv();
 
   const zeilenAktion = [
     CartForm.ACTIONS.LinesAdd,
@@ -221,6 +224,7 @@ export async function action({request, context}) {
         inputs,
         cart,
         env,
+        aktion,
         messung: zaehlungAktion,
       });
       if (direkt) {
@@ -254,6 +258,7 @@ export async function action({request, context}) {
         cart,
         storefront,
         codes: discountCodes,
+        aktion: weihnachtsspecialZeitAktiv(),
       });
       result = await cart.updateDiscountCodes(discountCodes);
       break;
@@ -312,18 +317,6 @@ export async function action({request, context}) {
   // Kakao-Normalform, die das Angebot als fremde Kakao-Zeile mitliest.
   result = await begrenzeAngebot({cart, action, result});
 
-  // Weihnachtsspecial: ein direkt gekauftes Set kostet nicht mehr als seine
-  // Einzelpackungen (weihnachtsspecial-korb.server.js, bis 31.12.2026).
-  if (action === CartForm.ACTIONS.LinesAdd) {
-    result = await setAlsEinzelpackungen({
-      cart,
-      storefront,
-      env,
-      result,
-      gelegt: inputs.lines,
-    });
-  }
-
   const t1 = Date.now();
   result = await legeKakaoSetZeile({
     cart,
@@ -333,6 +326,8 @@ export async function action({request, context}) {
     result,
     codeWirkt: kakaoCodeWirkt,
     direkt: true,
+    aktion,
+    geaendert: inputs.lines,
     messung: zaehlungSetzeile,
   });
   zeiten.setzeile = Date.now() - t1;
@@ -388,8 +383,7 @@ export async function action({request, context}) {
  * @param {Route.LoaderArgs}
  */
 export async function loader({context}) {
-  const {cart} = context;
-  return await cart.get();
+  return await korbNachAktion(context);
 }
 
 export default function Cart() {
