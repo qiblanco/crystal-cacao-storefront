@@ -46,6 +46,7 @@ import {MetaPixel} from './components/MetaPixel';
 import {QpxCommerce} from './components/QpxCommerce';
 import {UpPromoteTracking} from './components/UpPromoteTracking';
 import {Einwilligungshinweis} from './components/Einwilligungshinweis';
+import {WahlAnKorb} from './components/WahlAnKorb';
 import {
   cookieAusHeader,
   leseEinwilligung,
@@ -244,6 +245,7 @@ export async function loader(args) {
               leseEinwilligung(cookieAusHeader(cookieHeader)),
               EINWILLIGUNG_FASSUNG,
             ),
+            stempel: leseEinwilligung(cookieAusHeader(cookieHeader))?.stamp,
           },
         }
       : {};
@@ -500,6 +502,7 @@ export function Layout({children}) {
             entschieden={data.einwilligung.entschieden}
           />
         )}
+        {einwilligungEigen && <WahlAnKorb bekannt={data.einwilligung.stempel} />}
         {children}
         <ScrollRestoration nonce={nonce} />
         <Scripts nonce={nonce} />
