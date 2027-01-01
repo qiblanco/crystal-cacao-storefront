@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
   "upstream_repo": "qiblanco/qiblanco-storefront",
-  "upstream_commit": "9b4ab24ffd61e3f603c0525f288bbddf73ca2ac2",
-  "erzeugt_utc": "2026-12-31T16:53:46Z",
-  "erzeuger": "homepage-bauer/pruefungen/erzeuge_upstream_manifest.py -- FORTSCHREIB-MODUS (K2/K3-fest): K1 erzeugt gegen 9b4ab24ffd61; K2/K3 samt Gruenden unveraendert aus der Vorfassung (deren upstream_commit c4f83269afc8). Historie der Hand-Nachtraege: git log -- shared/UPSTREAM.json.",
+  "upstream_commit": "44efe75f9a4f546bbdb3af75f8dd62dbc297ce0f",
+  "erzeugt_utc": "2027-01-01T16:53:39Z",
+  "erzeuger": "homepage-bauer/pruefungen/erzeuge_upstream_manifest.py -- FORTSCHREIB-MODUS (K2/K3-fest): K1 erzeugt gegen 44efe75f9a4f; K2/K3 samt Gruenden unveraendert aus der Vorfassung (deren upstream_commit 9b4ab24ffd61). Historie der Hand-Nachtraege: git log -- shared/UPSTREAM.json.",
   "huelle": {
     "wurzeln": [
       "app/components/AddToCartButton.jsx",
@@ -363,7 +363,7 @@
     {
       "upstream": "app/lib/partnercode-daten.server.js",
       "klasse": "K1",
-      "sha256": "b90310b2a93570e1ab3b9e52c19b568e188e9a875e6fdedb52bd65d4e18f486e"
+      "sha256": "be9552adc0959ca4d361d1b72da75a0964c1859a9a5ce5fc46a8c3605d5bb79e"
     },
     {
       "upstream": "app/lib/partnercode.server.js",
