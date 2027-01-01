@@ -3,7 +3,6 @@ import {
   istKakaoEinzelwegCode,
   legeKakaoSetZeile,
 } from '~/lib/kakao-set-zeile.server';
-import {weihnachtsspecialZeitAktiv} from '~/lib/weihnachtsspecial';
 
 /**
  * Automatically applies a discount found on the url
@@ -42,9 +41,7 @@ export async function loader({request, context, params}) {
 
   const gesetzt = await cart.updateDiscountCodes([code]);
   // Ein Code mit Einzelweg löst ein liegendes Kakao-Set auf (kakao-set-zeile.server.js).
-  // Während der Aktion kann ein Partnercode umgekehrt das Set günstiger machen.
-  const aktion = weihnachtsspecialZeitAktiv();
-  const result = istKakaoEinzelwegCode(code) || aktion
+  const result = istKakaoEinzelwegCode(code)
     ? await legeKakaoSetZeile({
         cart,
         storefront,
@@ -52,7 +49,6 @@ export async function loader({request, context, params}) {
         action: 'DiscountCodesUpdate',
         result: gesetzt,
         codeWirkt: true,
-        aktion,
       })
     : gesetzt;
   const headers = cart.setCartId(result.cart.id);

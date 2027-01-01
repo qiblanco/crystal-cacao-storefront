@@ -9,8 +9,6 @@ import {
   cacaoPricing,
   staffelBetragText,
 } from '~/lib/cacao-pricing';
-import {weihnachtsspecial} from '~/lib/weihnachtsspecial';
-import {useWeihnachtsKasse} from '~/lib/weihnachtsspecial-kasse';
 
 // Die Staffel-Rechnung kommt seit 2026-10-06 aus lib/cacao-pricing.js, byte-gleich
 // zu qiblanco.com (K1, Job 20261006-preisanzeige-rest-laender-achse-staffel-
@@ -24,19 +22,7 @@ export {CACAO_STAFFEL, cacaoPricing};
 /**
  * Dropdown-Optionen der Mengenstaffel (Preise aus lib/cacao-pricing.js).
  */
-export function cacaoSizeOptions(selectedVariant, handle, land, staffelKasse, wsKasse = null) {
-  // WEIHNACHTSSPECIAL Awake (Elina EL-20261219-76c5f2de): waehrend der Laufzeit
-  // kostet jede Tuete den Special-Preis, in jeder Menge. Danach (ws null)
-  // laufen die Zeilen unveraendert wie vorher.
-  const ws = weihnachtsspecial(handle, selectedVariant, land, wsKasse);
-  if (ws) {
-    return ['3', '2', '1'].map((value) => ({
-      value,
-      label: `${value}x ${PACKUNG_GRAMM}g | ${ws.schild} | ${ws.preis} pro Tüte`,
-      kurz: `${value}x ${PACKUNG_GRAMM}g | ${ws.schild} | je ${ws.preis}`,
-      knapp: `${value}x ${PACKUNG_GRAMM}g | ${ws.vorteil || ws.schild} | je ${ws.preis}`,
-    }));
-  }
+export function cacaoSizeOptions(selectedVariant, handle, land, staffelKasse) {
   return ['3', '2', '1'].map((value) => {
     const pricing = cacaoPricing(value, selectedVariant, handle, land, staffelKasse);
     const rabatt =
@@ -163,8 +149,7 @@ export function CacaoProductForm({
   // Der Lebensmittelsatz ist NICHT ueberall 7 % -- in AT sind es 10 %
   // (gemessen 2026-09-13, cart-display-pricing.js SATZ_JE_LAND).
   const marktLand = useMarktLand();
-  const wsKasse = useWeihnachtsKasse();
-  const optionen = cacaoSizeOptions(selectedVariant, handle, marktLand, staffelKasse, wsKasse);
+  const optionen = cacaoSizeOptions(selectedVariant, handle, marktLand, staffelKasse);
   const selectRef = useRef(null);
   const groesseId = useId();
   const stufe = useKurzfassung(selectRef, [
@@ -172,8 +157,6 @@ export function CacaoProductForm({
     optionen.map((o) => o.kurz),
     optionen.map((o) => o.knapp),
   ]);
-
-  const ws = weihnachtsspecial(handle, selectedVariant, marktLand, wsKasse);
 
   return (
     <div className="product-form">
@@ -196,9 +179,7 @@ export function CacaoProductForm({
           ))}
         </select>
       </div>
-      <div
-        className={`AddToCartButtonWrapper${ws ? ' cc-weihnachtsspecial-knopf' : ''}`}
-      >
+      <div className="AddToCartButtonWrapper">
         <AddToCartButton
           disabled={!selectedVariant || !selectedVariant.availableForSale}
           onClick={() => {

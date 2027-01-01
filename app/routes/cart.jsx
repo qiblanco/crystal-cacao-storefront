@@ -16,7 +16,6 @@ import {
   kakaoVariantenVorladen,
   legeKakaoSetZeile,
 } from '~/lib/kakao-set-zeile.server';
-import {weihnachtsspecialZeitAktiv} from '~/lib/weihnachtsspecial';
 import {ABSENDER_MARKE} from '~/lib/kakao-zone';
 import {begrenzeAngebot} from '~/lib/angebot-limit.server';
 import {
@@ -175,8 +174,6 @@ export async function action({request, context}) {
   let status = 200;
   let result;
   let kakaoCodeWirkt = false;
-  // Läuft das Weihnachtsspecial, entscheidet der gemessene Einzelweg (K1).
-  const aktion = weihnachtsspecialZeitAktiv();
 
   const zeilenAktion = [
     CartForm.ACTIONS.LinesAdd,
@@ -224,7 +221,6 @@ export async function action({request, context}) {
         inputs,
         cart,
         env,
-        aktion,
         messung: zaehlungAktion,
       });
       if (direkt) {
@@ -258,7 +254,6 @@ export async function action({request, context}) {
         cart,
         storefront,
         codes: discountCodes,
-        aktion: weihnachtsspecialZeitAktiv(),
       });
       result = await cart.updateDiscountCodes(discountCodes);
       break;
@@ -326,8 +321,6 @@ export async function action({request, context}) {
     result,
     codeWirkt: kakaoCodeWirkt,
     direkt: true,
-    aktion,
-    geaendert: inputs.lines,
     messung: zaehlungSetzeile,
   });
   zeiten.setzeile = Date.now() - t1;

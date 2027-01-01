@@ -1,6 +1,5 @@
 import {redirect} from 'react-router';
 import {legeKakaoSetZeile} from '~/lib/kakao-set-zeile.server';
-import {weihnachtsspecialZeitAktiv} from '~/lib/weihnachtsspecial';
 import {begrenzeAngebot} from '~/lib/angebot-limit.server';
 import {
   getAttributionCartAttributes,
@@ -102,7 +101,6 @@ export async function loader({request, context, params}) {
         env,
         action: 'LinesAdd',
         result: begrenzt,
-        aktion: weihnachtsspecialZeitAktiv(),
       });
 
   const cartResult = result.cart;
