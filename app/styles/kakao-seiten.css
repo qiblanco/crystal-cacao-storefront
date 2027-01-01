@@ -1326,7 +1326,7 @@
     font-size: var(--cc-fs-6);
   }
   .product:has(> .ProductImages) {
-    grid-template-columns: 5fr 7fr;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   }
   .product-image-list {
     padding-inline: 0;
